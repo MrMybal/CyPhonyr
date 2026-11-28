@@ -1,0 +1,83 @@
+{
+  "version": 5,
+  "cmakeMinimumRequired": { "major": 3, "minor": 24, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "installDir": "${sourceDir}/build/install",
+      "cacheVariables": {
+        "CYPHONYR_ENABLE_CYKIVE": "OFF",
+        "CYPHONYR_ENABLE_CYFOLD": "OFF",
+        "CYPHONYR_ENABLE_CYPHYS": "OFF",
+        "CYAUDIOCORE_BUILD_PLUGINS": "OFF"
+      }
+    },
+    {
+      "name": "windows-x64",
+      "displayName": "Windows x64 (installed CyDSP/CyAudioCore packages)",
+      "inherits": "base",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64"
+    },
+    {
+      "name": "windows-x64-local",
+      "displayName": "Windows x64, sibling CyDSP/CyAudioCore checkouts, tests ON",
+      "inherits": "windows-x64",
+      "cacheVariables": {
+        "CMAKE_CXX_FLAGS": "/DWIN32 /D_WINDOWS /EHsc /MP",
+        "CYPHONYR_CYDSP_SOURCE_DIR": "${sourceDir}/../../CyDSP",
+        "CYPHONYR_CYAUDIOCORE_SOURCE_DIR": "${sourceDir}/../../CyAudioCore",
+        "CYPHONYR_BUILD_TESTS": "ON",
+        "CYPHONYR_BUILD_MEASUREMENTS": "ON",
+        "CYPHONYR_BUILD_EXAMPLES": "ON"
+      }
+    },
+    {
+      "name": "linux-x64",
+      "inherits": "base",
+      "generator": "Ninja",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "linux-x64-local",
+      "inherits": "linux-x64",
+      "cacheVariables": {
+        "CYPHONYR_CYDSP_SOURCE_DIR": "${sourceDir}/../../CyDSP",
+        "CYPHONYR_CYAUDIOCORE_SOURCE_DIR": "${sourceDir}/../../CyAudioCore",
+        "CYPHONYR_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "android-arm64",
+      "inherits": "base",
+      "generator": "Ninja",
+      "toolchainFile": "$env{ANDROID_NDK_HOME}/build/cmake/android.toolchain.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "ANDROID_ABI": "arm64-v8a",
+        "ANDROID_PLATFORM": "android-24"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "windows-x64", "configurePreset": "windows-x64", "configuration": "Release" },
+    { "name": "windows-x64-local", "configurePreset": "windows-x64-local", "configuration": "Release" },
+    { "name": "linux-x64", "configurePreset": "linux-x64" },
+    { "name": "linux-x64-local", "configurePreset": "linux-x64-local" }
+  ],
+  "testPresets": [
+    {
+      "name": "windows-x64-local",
+      "configurePreset": "windows-x64-local",
+      "configuration": "Release",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "linux-x64-local",
+      "configurePreset": "linux-x64-local",
+      "output": { "outputOnFailure": true }
+    }
+  ]
+}

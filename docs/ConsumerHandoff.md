@@ -1,0 +1,117 @@
+# CyPhonyr 0.1.0 — consumer hand-off (Cyngine · CyOrbe · CyGameSDK)
+
+This is the integration contract. Everything listed here is implemented and covered by the
+regression suites ([Validation.md](Validation.md)).
+
+## 1. Package
+
+```cmake
+find_package(CyPhonyr 0.1 CONFIG REQUIRED)      # pulls CyDSP 0.4 and CyAudioCore 0.2 (Devices, Files)
+target_link_libraries(engine PRIVATE CyPhonyr::CyPhonyr)   # Core + Device
+target_link_libraries(server PRIVATE CyPhonyr::Core)       # headless (dedicated server, tools, CI)
+```
+
+* Static libraries, C++20, MSVC `/W4` and GCC/Clang `-Wall -Wextra -Wpedantic` clean.
+* Install prefix layout (`cmake --install build/windows-x64-local --prefix build/install`):
+  `include/cyphonyr`, `include/cydsp`, `include/cyaudio`, `lib/*.lib`,
+  `lib/cmake/{CyPhonyr,CyDSP,CyAudioCore}`, `share/CyPhonyr/{LICENSE,manifest.json,docs}`.
+* Never linked: `CyAudioCore::Plugins`, plugin worker, CyKive, CyFold, Cyphys.
+* Umbrella header: `#include <cyphonyr/CyPhonyr.h>`; device: `cyphonyr/device/AudioDeviceHost.h`,
+  `cyphonyr/device/AudioFiles.h`.
+
+## 2. Threading contract
+
+| Thread | May call |
+| --- | --- |
+| game / main | every `AudioEngine` method except the two render functions; `initialize`/`shutdown` with the audio thread stopped |
+| audio | `renderAudioBlock(AudioBlock<float>)` (device callback) or `renderOffline(buffer, frames)` |
+| loading | `loadBankFile`, `saveBankFile`, `importSoundFile` (pure I/O, no engine access) |
+| physics | nothing directly: queue contacts (e.g. `bridges::CyphysContactForwarder`) and flush them on the game thread before `update()` |
+
+The engine is single-producer/single-consumer: one game thread, one audio thread. The
+audio path never allocates, locks, performs I/O or throws.
+
+## 3. Frame loop (game thread)
+
+```cpp
+engine.setListener(0, {cameraWorldPos /*double*/, cameraRotation, cameraVelocity, true});
+for (auto& e : movedEmitters) engine.setEmitter(e.handle, {e.worldPos, e.velocity, e.rotation});
+engine.setRtpc(RtpcId{"engine_rpm"}, rpm, vehicleEmitter);
+physicsContacts.flush(engine);           // optional
+engine.update(dt);                        // scoring, virtualisation, acoustics, callbacks
+const Telemetry t = engine.telemetry();  // HUD / profiler
+```
+
+Positions are `WorldPos` (`double`) end to end — pass the ECS/world double transforms as is;
+the engine subtracts in double and spatialises in float relative to the nearest listener
+(up to `maxListeners` = 4 for split-screen).
+
+## 4. Output
+
+* Live: `AudioDeviceHost host; host.open(engine, {.periodFrames = 256}); host.start();`
+  (Cyngine owns the host; the engine sample rate must match the device rate).
+* Offline (cinematics, CI, server-side capture): `engine.renderOffline(buffer, frames)`
+  in a loop with `update()` — bit-exact and reproducible.
+* `OutputMode`: `binaural` (HRTF/NeuralHRTF/HOA, VR & headphones), `stereo`, `quad`,
+  `surround51`, `surround71` (VBAP).
+
+## 5. Content pipeline
+
+* Authoring: build `SoundBankData` (sounds via `importSoundFile`, `CueBuilder` graphs,
+  `EventDesc`, RTPCs, switches, snapshots, music segments, concurrency groups) →
+  `saveBankFile("level.cybank")` (`.cybank` v1, CRC-32 per section, atomic write).
+* Runtime: `loadBankFile` (loading thread) → `engine.loadBank` (game thread) → events are
+  available; `unloadBank` releases sounds and rebuilds the catalogue.
+* Ids are FNV-1a 64 (`EventId{"Play_Footstep"}`) — stable across platforms and runs; store
+  the 64-bit values in ECS components and network packets.
+* Streams (music, ambiences): `SoundStorage::stream` in banks or `registerStreamFile` —
+  authored at the engine sample rate (no resampling, pitch 1).
+
+## 6. ECS mapping (CyOrbe)
+
+| Component / system | CyPhonyr call |
+| --- | --- |
+| `AudioEmitter { EmitterHandle h; }` created/destroyed with the entity | `createEmitter` / `destroyEmitter` (voices keep the last transform) |
+| transform sync system (batched, game thread) | `setEmitter` |
+| `AudioListener` (camera entity) | `setListener(index, …)` |
+| gameplay events | `postEvent(EventId, emitter)` → keep the `PlayingInstance` if it must be stopped / modulated |
+| per-entity parameters | `setRtpc(id, v, emitter)`, `setSwitch(group, v, emitter)`, `PlayingInstance::setRtpc` |
+| physics contacts | `onContact(ContactImpactEvent)` |
+
+## 7. Editor & inspectors (CyGameSDK / CyUI)
+
+* `engine.catalog()` (immutable, hot-swappable with `setCatalog`) lists cues and events.
+* `telemetry()`: physical/virtual voices, voices per spatial mode, master true peak/RMS,
+  ducking, limiter reduction, block timings, queue drops, stream underruns.
+* `acousticStats()`, `physicsAudioStats()`, `streamStats()`, `voiceSpatialMode(id)`.
+* `setMusicCallback` delivers beat/bar/segment events with sample-exact frames for UI sync.
+
+## 8. Future bridges (OFF today)
+
+| Option | Target | Interface it implements |
+| --- | --- | --- |
+| `CYPHONYR_ENABLE_CYKIVE` | `CyPhonyr::CyKive` | `ISoundBankCodec` (`bridges::makeCyKiveBankCodec`, binary or JSON) |
+| `CYPHONYR_ENABLE_CYFOLD` | `CyPhonyr::CyFold` | `IPayloadCompressor` (`bridges::makeCyFoldCompressor`, Structured/Balanced) |
+| `CYPHONYR_ENABLE_CYPHYS` | `CyPhonyr::CyphysBridge` | `IAcousticGeometryProvider` (Visibility raycasts) + `CyphysContactForwarder` |
+
+They are skeletons that compile today (compile-only check) and return `unsupported`
+until the libraries are finalised; enabling an option requires the matching package
+through `find_package`. Custom implementations of the three interfaces can be injected now
+(mocks in `tests/BanksAndStreamingRegression.cpp`).
+
+## 9. Defaults worth knowing
+
+`sampleRate` 48 000, `blockFrames` 256, 64 physical / 4 096 virtual voices, mixer
+Master(limiter −1 dBFS) ← SFX, Music, Dialogue, Ambience, UI, Reverb; Dialogue ducks Music
+by 9 dB; RTPC ramps 20 ms; promotion/demotion fades 10 ms; HOA order 3 beyond 60 m
+(SFX/Ambience buses); NeuralHRTF below 12 m when a model is given; 64 rays per update.
+
+## 10. Known limitations (0.1.0)
+
+* Streamed sounds play at pitch 1 and must match the engine rate; Doppler applies to RAM and
+  procedural voices.
+* Music segments and snapshots are immutable once registered (sounds referenced by a segment
+  stay resident after `unloadBank`).
+* Spatial voices downmix stereo assets to mono; reflections are panned (not HRTF-rendered).
+* Contact (physics) voices end when virtualised.
+* Validated on Windows x64 only in this delivery (see Validation.md).

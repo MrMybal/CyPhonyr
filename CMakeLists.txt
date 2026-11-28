@@ -1,0 +1,162 @@
+cmake_minimum_required(VERSION 3.24)
+project(CyPhonyr VERSION 0.1.0 LANGUAGES CXX)
+
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
+
+# ---------------------------------------------------------------------------
+# Options (validation is strictly opt-in)
+# ---------------------------------------------------------------------------
+option(CYPHONYR_BUILD_DEVICE "Build CyPhonyr::Device (CyAudioCore::Devices + CyAudioCore::Files)" ON)
+option(CYPHONYR_BUILD_TESTS "Build the offline deterministic regression executables" OFF)
+option(CYPHONYR_BUILD_MEASUREMENTS "Build the explicit CPU measurement executable" OFF)
+option(CYPHONYR_BUILD_EXAMPLES "Build the examples" OFF)
+option(CYPHONYR_SANITIZE_ADDRESS "Instrument validation builds with AddressSanitizer" OFF)
+# Future optional bridges: kept OFF until CyKive / CyFold / Cyphys are finalised.
+option(CYPHONYR_ENABLE_CYKIVE "Build CyPhonyr::CyKive (SoundBank serialisation through CyKive)" OFF)
+option(CYPHONYR_ENABLE_CYFOLD "Build CyPhonyr::CyFold (payload compression through CyFold)" OFF)
+option(CYPHONYR_ENABLE_CYPHYS "Build CyPhonyr::CyphysBridge (Visibility raycasts + contacts)" OFF)
+
+set(CYPHONYR_CYDSP_SOURCE_DIR "" CACHE PATH "Optional CyDSP source checkout (otherwise find_package(CyDSP))")
+set(CYPHONYR_CYAUDIOCORE_SOURCE_DIR "" CACHE PATH "Optional CyAudioCore source checkout (otherwise find_package(CyAudioCore))")
+
+# ---------------------------------------------------------------------------
+# Dependencies: CyDSP (required) and CyAudioCore Devices/Files (Device target)
+# ---------------------------------------------------------------------------
+if(NOT TARGET CyDSP::CyDSP)
+    if(CYPHONYR_CYDSP_SOURCE_DIR)
+        set(CYDSP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+        set(CYDSP_BUILD_MEASUREMENTS OFF CACHE BOOL "" FORCE)
+        set(CYDSP_COMPILE_CHECKS OFF CACHE BOOL "" FORCE)
+        add_subdirectory("${CYPHONYR_CYDSP_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/_deps/cydsp")
+    else()
+        find_package(CyDSP 0.4 CONFIG REQUIRED)
+    endif()
+endif()
+
+if(CYPHONYR_BUILD_DEVICE AND NOT TARGET CyAudioCore::Devices)
+    if(CYPHONYR_CYAUDIOCORE_SOURCE_DIR)
+        # Game-engine profile: zero plugin host, zero worker process, zero read-ahead DAW sources.
+        set(CYAUDIOCORE_BUILD_PLUGINS OFF CACHE BOOL "" FORCE)
+        set(CYAUDIOCORE_BUILD_PLUGIN_WORKER OFF CACHE BOOL "" FORCE)
+        set(CYAUDIOCORE_BUILD_SOURCES OFF CACHE BOOL "" FORCE)
+        set(CYAUDIOCORE_BUILD_DEVICES ON CACHE BOOL "" FORCE)
+        set(CYAUDIOCORE_BUILD_FILES ON CACHE BOOL "" FORCE)
+        set(CYAUDIOCORE_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+        set(CYAUDIOCORE_COMPILE_CHECKS OFF CACHE BOOL "" FORCE)
+        add_subdirectory("${CYPHONYR_CYAUDIOCORE_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/_deps/cyaudiocore")
+    else()
+        find_package(CyAudioCore 0.2 CONFIG REQUIRED COMPONENTS Devices Files)
+    endif()
+endif()
+find_package(Threads REQUIRED)
+
+# ---------------------------------------------------------------------------
+# Warnings
+# ---------------------------------------------------------------------------
+function(cyphonyr_warnings target)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8 /EHsc /Zc:__cplusplus)
+    else()
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    if(CYPHONYR_SANITIZE_ADDRESS)
+        if(MSVC)
+            target_compile_options(${target} PRIVATE /fsanitize=address /Zi)
+            target_link_options(${target} PRIVATE /DEBUG /INCREMENTAL:NO)
+        else()
+            target_compile_options(${target} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+            target_link_options(${target} PRIVATE -fsanitize=address,undefined)
+        endif()
+    endif()
+endfunction()
+
+# ---------------------------------------------------------------------------
+# CyPhonyr::Core
+# ---------------------------------------------------------------------------
+set(CYPHONYR_CORE_SOURCES
+    src/core/Status.cpp
+    src/engine/AudioEngine.cpp
+)
+include(cmake/Sources.cmake OPTIONAL)
+
+add_library(CyPhonyrCore STATIC ${CYPHONYR_CORE_SOURCES})
+add_library(CyPhonyr::Core ALIAS CyPhonyrCore)
+set_target_properties(CyPhonyrCore PROPERTIES EXPORT_NAME Core CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
+target_compile_features(CyPhonyrCore PUBLIC cxx_std_20)
+target_include_directories(CyPhonyrCore
+    PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(CyPhonyrCore PUBLIC CyDSP::CyDSP PRIVATE Threads::Threads)
+cyphonyr_warnings(CyPhonyrCore)
+
+# ---------------------------------------------------------------------------
+# CyPhonyr::Device (hardware output + audio files, never plugins/MIDI)
+# ---------------------------------------------------------------------------
+set(CYPHONYR_EXPORTED_TARGETS CyPhonyrCore)
+if(CYPHONYR_BUILD_DEVICE)
+    add_library(CyPhonyrDevice STATIC ${CYPHONYR_DEVICE_SOURCES} src/device/AudioDeviceHost.cpp)
+    add_library(CyPhonyr::Device ALIAS CyPhonyrDevice)
+    set_target_properties(CyPhonyrDevice PROPERTIES EXPORT_NAME Device CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
+    target_include_directories(CyPhonyrDevice PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(CyPhonyrDevice PUBLIC CyPhonyr::Core CyAudioCore::Devices CyAudioCore::Files)
+    target_compile_definitions(CyPhonyrDevice PUBLIC CYPHONYR_HAS_DEVICE=1)
+    cyphonyr_warnings(CyPhonyrDevice)
+    list(APPEND CYPHONYR_EXPORTED_TARGETS CyPhonyrDevice)
+endif()
+
+# ---------------------------------------------------------------------------
+# Optional future bridges (OFF: never compiled or linked by default)
+# ---------------------------------------------------------------------------
+include(cmake/Bridges.cmake OPTIONAL)
+
+# ---------------------------------------------------------------------------
+# CyPhonyr::CyPhonyr (Core + Device)
+# ---------------------------------------------------------------------------
+add_library(CyPhonyr INTERFACE)
+add_library(CyPhonyr::CyPhonyr ALIAS CyPhonyr)
+target_link_libraries(CyPhonyr INTERFACE CyPhonyr::Core)
+if(CYPHONYR_BUILD_DEVICE)
+    target_link_libraries(CyPhonyr INTERFACE CyPhonyr::Device)
+endif()
+list(APPEND CYPHONYR_EXPORTED_TARGETS CyPhonyr)
+
+# ---------------------------------------------------------------------------
+# Install / package export
+# ---------------------------------------------------------------------------
+install(TARGETS ${CYPHONYR_EXPORTED_TARGETS} EXPORT CyPhonyrTargets
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+install(EXPORT CyPhonyrTargets NAMESPACE CyPhonyr:: DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/CyPhonyr)
+set(CYPHONYR_PACKAGE_DEVICE ${CYPHONYR_BUILD_DEVICE})
+configure_package_config_file(cmake/CyPhonyrConfig.cmake.in
+    ${CMAKE_CURRENT_BINARY_DIR}/CyPhonyrConfig.cmake
+    INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/CyPhonyr)
+write_basic_package_version_file(${CMAKE_CURRENT_BINARY_DIR}/CyPhonyrConfigVersion.cmake
+    VERSION ${PROJECT_VERSION} COMPATIBILITY SameMinorVersion)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/CyPhonyrConfig.cmake ${CMAKE_CURRENT_BINARY_DIR}/CyPhonyrConfigVersion.cmake
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/CyPhonyr)
+install(FILES LICENSE third_party/manifest.json DESTINATION ${CMAKE_INSTALL_DATADIR}/CyPhonyr)
+install(DIRECTORY docs/ DESTINATION ${CMAKE_INSTALL_DATADIR}/CyPhonyr/docs)
+
+# ---------------------------------------------------------------------------
+# Validation
+# ---------------------------------------------------------------------------
+if(CYPHONYR_BUILD_TESTS)
+    enable_testing()
+    include(cmake/Tests.cmake)
+endif()
+if(CYPHONYR_BUILD_MEASUREMENTS AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/Measurements.cpp)
+    add_executable(cyphonyr_measurements tests/Measurements.cpp)
+    target_link_libraries(cyphonyr_measurements PRIVATE CyPhonyr::Core)
+    target_include_directories(cyphonyr_measurements PRIVATE tests)
+    cyphonyr_warnings(cyphonyr_measurements)
+    if(CYPHONYR_NEURAL_MODEL AND EXISTS "${CYPHONYR_NEURAL_MODEL}")
+        target_compile_definitions(cyphonyr_measurements PRIVATE CYPHONYR_TEST_NEURAL_MODEL="${CYPHONYR_NEURAL_MODEL}")
+    endif()
+endif()
+if(CYPHONYR_BUILD_EXAMPLES)
+    include(cmake/Examples.cmake OPTIONAL)
+endif()

@@ -1,0 +1,386 @@
+// Copyright (c) 2026 MrMybal CyberAlien. SPDX-License-Identifier: MIT
+#include "spatial/SpatialRenderer.h"
+#include <algorithm>
+#include <cmath>
+#include <new>
+namespace cyphonyr {
+namespace {
+constexpr float d2r = 0.017453292519943295f;
+Vec3f horizontal(float degrees) noexcept {
+    return {std::cos(degrees * d2r), std::sin(degrees * d2r), 0};
+}
+struct Layouts {
+    std::array<Vec3f, 2> stereo;
+    std::array<Vec3f, 4> quad;
+    std::array<Vec3f, 6> s51;
+    std::array<Vec3f, 8> s71;
+    Layouts() {
+        stereo = {horizontal(30), horizontal(-30)};
+        quad = {horizontal(45), horizontal(-45), horizontal(135), horizontal(-135)};
+        s51 = {horizontal(30), horizontal(-30), horizontal(0), Vec3f{}, horizontal(110), horizontal(-110)};
+        s71 = {horizontal(30), horizontal(-30), horizontal(0), Vec3f{}, horizontal(90), horizontal(-90),
+               horizontal(150), horizontal(-150)};
+    }
+};
+const Layouts& layouts() {
+    static const Layouts l;
+    return l;
+}
+} // namespace
+
+std::span<const Vec3f> speakerLayout(OutputMode m) noexcept {
+    const auto& l = layouts();
+    switch (m) {
+    case OutputMode::binaural:
+    case OutputMode::stereo:
+        return l.stereo;
+    case OutputMode::quad:
+        return l.quad;
+    case OutputMode::surround51:
+        return l.s51;
+    case OutputMode::surround71:
+        return l.s71;
+    }
+    return l.stereo;
+}
+
+namespace detail {
+namespace {
+cydsp::Vec3 toDsp(Vec3f v) noexcept {
+    return {double(v.x), double(v.y), double(v.z)};
+}
+Vec3f unit(Vec3f v) noexcept {
+    const float l = length(v);
+    return l > 1e-6f ? v * (1.f / l) : Vec3f{1, 0, 0};
+}
+bool sameDirection(Vec3f a, Vec3f b, float cosine = 0.99999f) noexcept {
+    return dot(a, b) > cosine && length(a) > .5f; // default ~0.26 degree
+}
+} // namespace
+
+Status SpatialRenderer::prepare(const SpatializerConfig& cfg, OutputMode mode, double rate, std::size_t block,
+                                std::size_t slotCount, const MixerDesc& mixer, const AcousticConfig& acoustics) {
+    mode_ = mode;
+    channels_ = outputChannelCount(mode);
+    rate_ = rate;
+    block_ = block;
+    transitionFrames_ = std::max<std::uint32_t>(1, std::uint32_t(cfg.directionTransitionMs * 1e-3 * rate + .5));
+    maxPaths_ = std::min<std::size_t>(acoustics.reflectionsPerVoice, maxReflectionsPerVoice);
+    neuralCos_ = std::cos(std::clamp(cfg.neuralUpdateDegrees, 0.f, 45.f) * 0.017453292519943295f);
+    const cydsp::ProcessSpec mono{rate, block, 1};
+    try {
+        if (mode == OutputMode::binaural) {
+            std::vector<cydsp::Vec3> dirs(std::max<std::size_t>(16, cfg.hrtfDirections));
+            if (auto s = cydsp::sphericalFibonacci(dirs); s != cydsp::Status::ok)
+                return fromDsp(s);
+            cydsp::AnalyticHrirOptions opt;
+            opt.sampleRate = rate;
+            opt.taps = std::max<std::size_t>(16, cfg.hrirTaps);
+            opt.soundSpeed = cfg.speedOfSound;
+            cydsp::HrirBank<float> bank;
+            if (auto s = cydsp::analyticHrirs(opt, dirs, bank); s != cydsp::Status::ok)
+                return fromDsp(s);
+            cydsp::HrtfPreparation prep;
+            prep.sourceSampleRate = prep.targetSampleRate = rate;
+            prep.interpolationPoints = std::min<std::size_t>(64, cfg.hrtfInterpolationPoints);
+            prep.maximumTaps = std::max<std::size_t>(prep.maximumTaps, opt.taps);
+            if (auto s = hrtf_.prepare(bank.points(), prep); s != cydsp::Status::ok)
+                return fromDsp(s);
+            hasHrtf_ = true;
+            if (!cfg.neuralModel.empty()) {
+                if (auto s = neuralModel_.load(cfg.neuralModel); s != cydsp::Status::ok)
+                    return fromDsp(s);
+                if (std::fabs(neuralModel_.info().sampleRate - rate) > .5)
+                    return Status::unsupported; // the model rate must match the engine rate
+                hasNeural_ = true;
+            }
+            hoaOrder_ = std::min(7u, cfg.hoaOrder);
+            busToHoa_.assign(mixer.buses.size(), -1);
+            if (hoaOrder_ > 0) {
+                hoaChannels_ = (hoaOrder_ + 1) * (hoaOrder_ + 1);
+                const cydsp::ProcessSpec ambi{rate, block, hoaChannels_};
+                for (std::size_t b = 0; b < mixer.buses.size(); ++b) {
+                    if (!mixer.buses[b].spatialHoa)
+                        continue;
+                    auto f = std::make_unique<HoaField>();
+                    f->bus = int(b);
+                    if (auto s = fromDsp(f->field.resize(hoaChannels_, block)); s != Status::ok)
+                        return s;
+                    if (auto s = fromDsp(f->out.resize(2, block)); s != Status::ok)
+                        return s;
+                    if (auto s = fromDsp(f->decoder.prepare(ambi, hoaOrder_, hrtf_, 1e-4)); s != Status::ok)
+                        return s;
+                    busToHoa_[b] = int(hoa_.size());
+                    hoa_.push_back(std::move(f));
+                }
+            }
+        } else {
+            const auto layout = speakerLayout(mode);
+            std::vector<cydsp::Vec3> speakers;
+            speakerChannel_.clear();
+            for (std::size_t ch = 0; ch < layout.size(); ++ch)
+                if (length(layout[ch]) > .5f) {
+                    speakers.push_back(toDsp(layout[ch]));
+                    speakerChannel_.push_back(int(ch));
+                }
+            if (auto s = vbap_.prepare(speakers, false, true); s != cydsp::Status::ok)
+                return fromDsp(s);
+            hasVbap_ = true;
+            busToHoa_.assign(mixer.buses.size(), -1);
+        }
+        slots_.clear();
+        slots_.reserve(slotCount);
+        for (std::size_t i = 0; i < slotCount; ++i) {
+            auto s = std::make_unique<SpatialSlot>();
+            if (auto r = fromDsp(s->stereo.resize(2, block)); r != Status::ok)
+                return r;
+            if (auto r = fromDsp(s->work.resize(1, block)); r != Status::ok)
+                return r;
+            if (hasHrtf_)
+                if (auto r = fromDsp(s->hrir.prepare(mono, hrtf_)); r != Status::ok)
+                    return r;
+            if (hasNeural_)
+                if (auto r = fromDsp(s->neural.prepare(mono, neuralModel_)); r != Status::ok)
+                    return r;
+            if (auto r = fromDsp(s->diffraction.prepare(mono)); r != Status::ok)
+                return r;
+            if (maxPaths_) {
+                if (auto r = fromDsp(s->pathOut.resize(maxPaths_, block)); r != Status::ok)
+                    return r;
+                if (auto r = fromDsp(s->paths.prepare(mono, maxPaths_, std::max(.01f, acoustics.maxReflectionDelaySeconds)));
+                    r != Status::ok)
+                    return r;
+            }
+            slots_.push_back(std::move(s));
+        }
+    } catch (const std::bad_alloc&) {
+        return Status::out_of_memory;
+    }
+    return Status::ok;
+}
+
+std::size_t SpatialRenderer::hoaLatency() const noexcept {
+    return hoa_.empty() ? 0 : hoa_.front()->decoder.latencyFrames();
+}
+
+void SpatialRenderer::resetSlot(std::uint32_t slot) noexcept {
+    if (slot >= slots_.size())
+        return;
+    auto& s = *slots_[slot];
+    if (hasHrtf_)
+        s.hrir.reset();
+    if (hasNeural_)
+        s.neural.reset();
+    s.diffraction.reset();
+    if (maxPaths_) {
+        (void)s.paths.setPaths({}, 0);
+        s.paths.reset();
+    }
+    s.mode = SpatialMode::none;
+    s.lastDir = {};
+    s.fresh = true;
+    s.gains.fill(0);
+    s.hoa.fill(0);
+    s.diffractionMix = 0;
+    s.diffractionWanted = false;
+    s.reflectionCount = 0;
+}
+
+void SpatialRenderer::beginBlock(std::size_t n) noexcept {
+    frames_ = n;
+    for (auto& f : hoa_) {
+        auto b = f->field.block(n);
+        for (std::size_t ch = 0; ch < hoaChannels_; ++ch)
+            std::fill(b.channel(ch).begin(), b.channel(ch).end(), 0.f);
+    }
+}
+
+void SpatialRenderer::finishBlock(MixerGraph& mixer) noexcept {
+    const std::size_t n = frames_;
+    for (auto& f : hoa_) {
+        auto out = f->out.block(n);
+        if (f->decoder.process(f->field.block(n), out) != cydsp::Status::ok)
+            continue;
+        auto bus = mixer.input(f->bus);
+        for (std::size_t ch = 0; ch < 2; ++ch) {
+            const auto src = out.channel(ch);
+            auto dst = bus.channel(ch);
+            for (std::size_t i = 0; i < n; ++i)
+                dst[i] += src[i];
+        }
+    }
+}
+
+void SpatialRenderer::panGains(const Vec3f& dir, std::array<float, maxOutputChannels>& out) const noexcept {
+    out.fill(0);
+    if (hasVbap_) {
+        std::array<double, maxOutputChannels> g{};
+        if (vbap_.gains(toDsp(dir), std::span<double>(g.data(), speakerChannel_.size())) == cydsp::Status::ok) {
+            for (std::size_t k = 0; k < speakerChannel_.size(); ++k)
+                out[std::size_t(speakerChannel_[k])] = float(g[k]);
+            return;
+        }
+    }
+    const float p = std::clamp(dir.y, -1.f, 1.f); // +Y = left
+    out[0] = std::sqrt(.5f * (1 + p));
+    out[1] = std::sqrt(.5f * (1 - p));
+}
+
+void SpatialRenderer::accumulate(SpatialSlot& s, SpatialMode mode, const float* mono, std::size_t n, float g0,
+                                 float g1, int bus, MixerGraph& mixer, const Vec3f& dir) noexcept {
+    auto in = mixer.input(bus);
+    const float dg = (g1 - g0) / float(n);
+    switch (mode) {
+    case SpatialMode::hrtf:
+    case SpatialMode::neuralHrtf: {
+        const bool neural = mode == SpatialMode::neuralHrtf && hasNeural_;
+        if (!hasHrtf_ && !neural)
+            break;
+        if (s.fresh || !sameDirection(dir, s.lastDir, neural ? neuralCos_ : 0.99999f) || s.mode != mode) {
+            const auto frames = s.fresh ? 0u : transitionFrames_;
+            const auto st = neural ? s.neural.setDirection(toDsp(dir), frames) : s.hrir.setDirection(toDsp(dir), frames);
+            if (st == cydsp::Status::ok)
+                s.lastDir = dir;
+        }
+        const cydsp::AudioBlock<const float> src(&mono, 1, n);
+        auto out = s.stereo.block(n);
+        const auto st = neural ? s.neural.process(src, out) : s.hrir.process(src, out);
+        if (st != cydsp::Status::ok)
+            break;
+        const auto l = out.channel(0), r = out.channel(1);
+        auto L = in.channel(0), R = in.channel(1);
+        for (std::size_t i = 0; i < n; ++i) {
+            const float g = g0 + dg * float(i + 1);
+            L[i] += l[i] * g;
+            R[i] += r[i] * g;
+        }
+        break;
+    }
+    case SpatialMode::hoa: {
+        const int index = hoaOnBus(bus) ? busToHoa_[std::size_t(bus)] : -1;
+        if (index < 0)
+            break;
+        std::array<double, maxHoaChannels> c{};
+        if (cydsp::ambisonicCoefficients(hoaOrder_, toDsp(dir), std::span<double>(c.data(), hoaChannels_)) !=
+            cydsp::Status::ok)
+            break;
+        if (s.fresh || s.mode != SpatialMode::hoa)
+            s.hoa = c;
+        auto field = hoa_[std::size_t(index)]->field.block(n);
+        for (std::size_t k = 0; k < hoaChannels_; ++k) {
+            auto z = field.channel(k);
+            const float c0 = float(s.hoa[k]), dc = float(c[k] - s.hoa[k]) / float(n);
+            for (std::size_t i = 0; i < n; ++i) {
+                const float t = float(i + 1);
+                z[i] += mono[i] * (c0 + dc * t) * (g0 + dg * t);
+            }
+        }
+        s.hoa = c;
+        break;
+    }
+    case SpatialMode::vbap:
+    case SpatialMode::none: {
+        std::array<float, maxOutputChannels> g{};
+        panGains(dir, g);
+        if (s.fresh || s.mode != mode)
+            s.gains = g;
+        for (std::size_t ch = 0; ch < channels_; ++ch) {
+            if (g[ch] == 0 && s.gains[ch] == 0)
+                continue;
+            auto z = in.channel(ch);
+            const float a = s.gains[ch], da = (g[ch] - a) / float(n);
+            for (std::size_t i = 0; i < n; ++i) {
+                const float t = float(i + 1);
+                z[i] += mono[i] * (a + da * t) * (g0 + dg * t);
+            }
+        }
+        s.gains = g;
+        break;
+    }
+    }
+}
+
+void SpatialRenderer::render(std::uint32_t slot, const SpatialTarget& t, const float* mono, std::size_t n, int bus,
+                             MixerGraph& mixer) noexcept {
+    if (slot >= slots_.size())
+        return;
+    auto& s = *slots_[slot];
+    const Vec3f dir = unit(t.local);
+    // ---- early reflections (from the undiffracted source, image-source directions) ----
+    if (maxPaths_) {
+        const auto count = std::min<std::uint32_t>(t.reflections, std::uint32_t(maxPaths_));
+        if (t.reflectionsDirty || count != s.reflectionCount) {
+            std::array<cydsp::AcousticPath, maxReflectionsPerVoice> paths{};
+            for (std::uint32_t k = 0; k < count; ++k) {
+                paths[k].id = k + 1;
+                paths[k].arrivalDirection = toDsp(unit(t.reflectionDir[k]));
+                paths[k].delaySeconds = t.reflectionDelay[k];
+                paths[k].bandGains = {t.reflectionGains[k][0], t.reflectionGains[k][1], t.reflectionGains[k][2]};
+            }
+            (void)s.paths.setPaths(std::span<const cydsp::AcousticPath>(paths.data(), count), 128);
+            s.reflectionCount = count;
+        }
+        if (s.paths.activePaths() > 0 || count > 0) {
+            const cydsp::AudioBlock<const float> src(&mono, 1, n);
+            auto out = s.pathOut.block(n);
+            if (s.paths.process(src, out) == cydsp::Status::ok) {
+                auto in = mixer.input(bus);
+                for (std::size_t k = 0; k < maxPaths_; ++k) {
+                    const auto p = s.paths.path(k);
+                    std::array<float, maxOutputChannels> g{};
+                    panGains(unit(Vec3f{float(p.arrivalDirection.x), float(p.arrivalDirection.y),
+                                        float(p.arrivalDirection.z)}),
+                             g);
+                    const auto x = out.channel(k);
+                    for (std::size_t ch = 0; ch < channels_; ++ch) {
+                        if (g[ch] == 0)
+                            continue;
+                        auto z = in.channel(ch);
+                        for (std::size_t i = 0; i < n; ++i)
+                            z[i] += x[i] * g[ch];
+                    }
+                }
+            }
+        }
+    }
+    // ---- thin-screen diffraction (crossfaded in/out) ----
+    const float* direct = mono;
+    s.diffractionWanted = t.diffraction;
+    if (t.diffraction || s.diffractionMix > 0) {
+        if (t.diffraction) {
+            cydsp::DiffractionPath p;
+            p.sourceToEdgeMetres = std::max(1e-3f, t.edge.sourceToEdge);
+            p.edgeToListenerMetres = std::max(1e-3f, t.edge.edgeToListener);
+            p.edgeOffsetMetres = t.edge.edgeOffset;
+            p.openingWidthMetres = std::max(0.f, t.edge.openingWidth);
+            (void)s.diffraction.setPath(p, s.diffractionMix > 0 ? n : 0);
+        }
+        auto w = s.work.block(n);
+        const cydsp::AudioBlock<const float> src(&mono, 1, n);
+        if (s.diffraction.process(src, w) == cydsp::Status::ok) {
+            const float target = t.diffraction ? 1.f : 0.f, m0 = s.diffractionMix, dm = (target - m0) / float(n);
+            auto z = w.channel(0);
+            for (std::size_t i = 0; i < n; ++i) {
+                const float m = m0 + dm * float(i + 1);
+                z[i] = mono[i] * (1 - m) + z[i] * m;
+            }
+            s.diffractionMix = target;
+            direct = z.data();
+        }
+    }
+    // ---- direct path, crossfading renderers when the mode changes ----
+    const SpatialMode wanted = t.mode == SpatialMode::none ? (hasVbap_ ? SpatialMode::vbap : SpatialMode::hrtf) : t.mode;
+    if (s.fresh || s.mode == wanted) {
+        accumulate(s, wanted, direct, n, 1, 1, bus, mixer, dir);
+    } else {
+        accumulate(s, s.mode, direct, n, 1, 0, bus, mixer, dir);
+        const auto previous = s.mode;
+        s.mode = SpatialMode::none; // forces fresh state in the new renderer path
+        accumulate(s, wanted, direct, n, 0, 1, bus, mixer, dir);
+        (void)previous;
+    }
+    s.mode = wanted;
+    s.fresh = false;
+}
+} // namespace detail
+} // namespace cyphonyr

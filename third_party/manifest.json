@@ -1,0 +1,4 @@
+{
+  "comment": "CyPhonyr vendors no third-party code. It depends only on CyDSP and CyAudioCore (Devices/Files, plugins OFF).",
+  "components": []
+}
