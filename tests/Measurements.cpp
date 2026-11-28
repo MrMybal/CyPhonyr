@@ -99,10 +99,7 @@ void run(const Scenario& sc, int blocks) {
         (void)engine.playVoice(d);
     };
     for (int i = 0; i < sc.nearVoices; ++i)
-        if (sc.neural)
-            spawn(i < 16 ? 2 : 13, i < 16 ? 11 : 40);
-        else
-            spawn(2, 40);
+        spawn(2, 38);
     for (int i = 0; i < sc.farVoices; ++i)
         spawn(70, 300);
     cydsp::AudioBuffer<float> out;
@@ -154,7 +151,7 @@ int main(int argc, char** argv) {
         {"64 voices HRTF + HOA7 field + reverb", OutputMode::binaural, 7, 64, 0, false, false},
         {"32 HRTF + 32 far HOA7 + reverb", OutputMode::binaural, 7, 32, 32, false, false},
         {"64 voices HRTF + HOA7 + acoustics/reflections", OutputMode::binaural, 7, 64, 32, true, false},
-        {"16 NeuralHRTF (<12 m) + 48 HRTF + HOA7", OutputMode::binaural, 7, 64, 0, false, true},
+        {"64 voices NeuralHRTF (worker designs) + HOA7", OutputMode::binaural, 7, 64, 0, false, true},
         {"64 voices HRTF + HOA3 + reverb", OutputMode::binaural, 3, 64, 0, false, false},
         {"64 voices VBAP 7.1 + reverb", OutputMode::surround71, 0, 64, 0, false, false},
         {"2000 emitters -> 64 voices (virtualisation)", OutputMode::binaural, 3, 1000, 1000, false, false},

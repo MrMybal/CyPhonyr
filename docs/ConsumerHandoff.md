@@ -1,4 +1,4 @@
-# CyPhonyr 0.1.0 — consumer hand-off (Cyngine · CyOrbe · CyGameSDK)
+# CyPhonyr 0.1.1 — consumer hand-off (Cyngine · CyOrbe · CyGameSDK)
 
 This is the integration contract. Everything listed here is implemented and covered by the
 regression suites ([Validation.md](Validation.md)).
@@ -64,8 +64,9 @@ the engine subtracts in double and spatialises in float relative to the nearest 
   available; `unloadBank` releases sounds and rebuilds the catalogue.
 * Ids are FNV-1a 64 (`EventId{"Play_Footstep"}`) — stable across platforms and runs; store
   the 64-bit values in ECS components and network packets.
-* Streams (music, ambiences): `SoundStorage::stream` in banks or `registerStreamFile` —
-  authored at the engine sample rate (no resampling, pitch 1).
+* Streams (music, ambiences): `SoundStorage::stream` in banks or `registerStreamFile`;
+  resampled on the fly (source rate within ×0.5–×2 of the engine rate), pitch and Doppler
+  supported.
 
 ## 6. ECS mapping (CyOrbe)
 
@@ -104,14 +105,15 @@ through `find_package`. Custom implementations of the three interfaces can be in
 `sampleRate` 48 000, `blockFrames` 256, 64 physical / 4 096 virtual voices, mixer
 Master(limiter −1 dBFS) ← SFX, Music, Dialogue, Ambience, UI, Reverb; Dialogue ducks Music
 by 9 dB; RTPC ramps 20 ms; promotion/demotion fades 10 ms; HOA order 3 beyond 60 m
-(SFX/Ambience buses); NeuralHRTF below 12 m when a model is given; 64 rays per update.
+(SFX/Ambience buses); NeuralHRTF below 40 m when a model is given (designs on a worker
+thread); 64 rays per update.
 
-## 10. Known limitations (0.1.0)
+## 10. Known limitations (0.1.1)
 
-* Streamed sounds play at pitch 1 and must match the engine rate; Doppler applies to RAM and
-  procedural voices.
-* Music segments and snapshots are immutable once registered (sounds referenced by a segment
-  stay resident after `unloadBank`).
+* With `neuralDesignThread` (default) NeuralHRTF designs land asynchronously: offline renders
+  using NeuralHRTF are not bit-reproducible (set it to false for reproducible captures).
+* Unregistering a segment or snapshot that is in use fades it out (it does not wait for a
+  musical boundary).
 * Spatial voices downmix stereo assets to mono; reflections are panned (not HRTF-rendered).
 * Contact (physics) voices end when virtualised.
-* Validated on Windows x64 only in this delivery (see Validation.md).
+* Validated on Windows x64 (MSVC) and Linux x64 (GCC 13); macOS, Android and Clang not run.

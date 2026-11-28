@@ -59,6 +59,9 @@ class MixerGraph {
     void registerSnapshot(std::uint32_t slot, const CompiledSnapshot*) noexcept;
     void pushSnapshot(std::uint32_t slot, std::uint32_t fadeFrames) noexcept;
     void popSnapshot(std::uint32_t slot, std::uint32_t fadeFrames) noexcept;
+    // Fades the snapshot out, then forgets it; released slots are reported by takeReleased().
+    void retireSnapshot(std::uint32_t slot, std::uint32_t fadeFrames) noexcept;
+    [[nodiscard]] bool takeReleased(std::uint32_t& slot) noexcept;
     [[nodiscard]] Status process(cydsp::AudioBlock<float> out) noexcept;
     void setReverb(const cydsp::FdnParameters&, std::uint32_t rampFrames) noexcept;
 
@@ -101,6 +104,9 @@ class MixerGraph {
     std::vector<const CompiledSnapshot*> snapshots_;
     std::vector<ActiveSnapshot> active_;
     std::size_t activeCount_ = 0;
+    std::vector<std::uint8_t> retiring_;
+    std::vector<std::uint32_t> released_;
+    std::size_t releasedCount_ = 0;
     std::vector<int> duckTargets_; // rule -> bus index
     std::size_t frames_ = 0, channels_ = 2, blockFrames_ = 256;
     double sampleRate_ = 48000;

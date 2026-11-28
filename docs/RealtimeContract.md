@@ -17,7 +17,9 @@
 | Immutable data published by pointer, reclaimed after an audio acknowledgement (sounds, snapshots, segments) | `unregisterSound` → `soundReleased` |
 | CyDSP processors prepared up-front; only `process/reset/set*` are called on the audio thread (CyDSP contract) | `src/spatial`, `src/mixer` |
 | Streaming: lock-free SPSC rings with atomic frame counters; the audio thread never takes the I/O mutex | `src/banks/StreamManager.cpp` |
-| NeuralHRTF redesign limited to near voices and to angular changes > 2° | `SpatializerConfig` |
+| NeuralHRTF predict + filter design on a worker thread (SPSC requests/results); the callback only applies designs | `src/spatial/SpatialRenderer.cpp` |
+| Streams resampled from the ring with a per-stream prepared `cydsp::Resampler` | `StreamManager::readResampled` |
+| Snapshot / segment removal: fade on the audio thread, acknowledgement, then release on the game thread | `retireSnapshot`, `musicForget` |
 
 ## Proof
 

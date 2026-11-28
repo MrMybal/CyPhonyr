@@ -23,10 +23,17 @@ struct SpatializerConfig {
     // Optional NeuralHRTF model bytes (copied at initialize; no file I/O inside the engine).
     std::vector<std::byte> neuralModel;
     bool preferNeural = true;            // near voices use NeuralHRTF when a model is supplied
-    // NeuralHRTF redesigns its filters on direction changes (predict + design on the audio
-    // thread): it is reserved to near voices and updated past an angular threshold.
-    float neuralDistance = 12;           // metres
+    // NeuralHRTF redesigns its filters on direction changes. With neuralDesignThread the
+    // model prediction + filter design run on a dedicated worker thread and are published
+    // to the audio thread lock-free (the voice renders with the analytic HRTF until its
+    // first design arrives). false = synchronous design in the callback (bit-exact offline
+    // reproducibility, much higher audio-thread cost).
+    bool neuralDesignThread = true;
+    float neuralDistance = 40;           // metres (near-field voices only)
     float neuralUpdateDegrees = 2;
+    // Raw-input replay used by cydsp::NeuralBinaural when a new design fades in (CPU cost
+    // paid on the audio thread at each design update).
+    std::size_t neuralTransitionHistoryFrames = 128;
     unsigned hoaOrder = 3;               // 0 disables the HOA far field; up to 7
     float hoaDistance = 60;              // metres beyond which binaural voices move to HOA
     // --- shared ---

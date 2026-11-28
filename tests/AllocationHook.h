@@ -4,6 +4,8 @@
 // render path must keep both counters at zero.
 #pragma once
 #include <atomic>
+#include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <new>
 #if defined(_MSC_VER)

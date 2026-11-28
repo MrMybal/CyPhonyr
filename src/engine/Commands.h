@@ -33,6 +33,8 @@ enum class CommandType : std::uint16_t {
     exciterContact,  // ext: a = exciter, values[0] = normal force, values[1] = velocity, small = rolling
     exciterRelease,  // ext: a = exciter
     reverbParams,    // ext: values[0..2] decay, [3] pre-delay ms, [4] diffusion, [5] wet, a = ramp
+    retireSnapshot,  // snapshot: slot, fadeFrames (fade out, then snapshotReleased)
+    musicForget,     // ext: pointer = segment, a = fade frames (then musicReleased)
     extension, // payload interpreted by later milestone modules (see ExtCommand)
 };
 struct DebugToneCommand {
@@ -134,6 +136,7 @@ enum class NotificationType : std::uint16_t {
     voiceEnded,    // a = voice index, b = generation, c = physical slot (noSlot if none)
     slotReleased,  // a = slot, b = voice index, c = generation
     soundReleased, // a = sound slot
+    snapshotReleased, // a = snapshot slot
     extension,     // later milestones (music callbacks, stream events...)
 };
 struct Notification {

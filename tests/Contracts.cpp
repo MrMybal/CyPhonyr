@@ -10,7 +10,7 @@ using namespace cyphonyr::test;
 
 CY_TEST(versionIsConsistent) {
     static_assert(versionMajor == CYPHONYR_VERSION_MAJOR);
-    CY_CHECK(std::strcmp(versionString, "0.1.0") == 0);
+    CY_CHECK(std::strcmp(versionString, "0.1.1") == 0);
 }
 
 CY_TEST(idsAreStableAndTyped) {

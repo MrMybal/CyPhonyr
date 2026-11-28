@@ -276,6 +276,12 @@ void EngineImpl::handle(const Command& c) noexcept {
     case CommandType::musicStop:
         music.stop(c.ext.a);
         break;
+    case CommandType::musicForget:
+        music.forgetSegment(static_cast<const CompiledSegment*>(c.ext.pointer), c.ext.a);
+        break;
+    case CommandType::retireSnapshot:
+        mixer.retireSnapshot(c.snapshot.slot, c.snapshot.fadeFrames);
+        break;
     default:
         break;
     }
@@ -291,8 +297,9 @@ void EngineImpl::advanceVirtual(AudioVoice& v, std::size_t n) noexcept {
     const double ratio = v.pitch.value;
     v.pitch.advance(std::uint32_t(n));
     if (v.stream != noSlot) { // keep the stream clock running: consume and discard
-        if (!streams.read(v.stream, nullptr, 0, n))
+        if (!streams.skip(v.stream, n, ratio))
             v.ended = true;
+        v.streamResampled = v.streamResampled || ratio != 1.0;
         return;
     }
     if (v.asset) {
@@ -318,7 +325,11 @@ void EngineImpl::renderPhysical(AudioVoice& v, std::uint32_t, std::size_t n) noe
     if (v.stream != noSlot) {
         sc = v.asset ? v.asset->channels : 1;
         float* ptrs[2] = {sourceBlock.channel(0).data(), sourceBlock.channel(1).data()};
-        if (!streams.read(v.stream, ptrs, sc, n))
+        const double ratio = v.pitch.value;
+        v.streamResampled = v.streamResampled || ratio != 1.0;
+        const bool more = v.streamResampled ? streams.readResampled(v.stream, ptrs, sc, n, ratio)
+                                            : streams.read(v.stream, ptrs, sc, n);
+        if (!more)
             v.ended = true;
     } else if (v.asset) {
         sc = v.asset->channels;
@@ -545,6 +556,12 @@ Status EngineImpl::renderBlock(cydsp::AudioBlock<float> out, std::size_t offset,
     }
     auto block = out.subBlock(offset, n);
     const Status status = mixer.process(block);
+    for (std::uint32_t released; mixer.takeReleased(released);) {
+        Notification rn;
+        rn.type = NotificationType::snapshotReleased;
+        rn.a = released;
+        notify(rn);
+    }
     if (status != Status::ok)
         for (std::size_t ch = 0; ch < channels; ++ch)
             std::fill(block.channel(ch).begin(), block.channel(ch).end(), 0.f);

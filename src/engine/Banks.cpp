@@ -14,8 +14,9 @@ Status AudioEngine::registerStreamSound(const SoundDesc& desc, std::size_t chann
     auto& e = *impl_;
     if (!desc.id.valid() || channels == 0 || channels > 2 || frames == 0 || !factory)
         return Status::invalid_argument;
-    if (std::fabs(desc.sampleRate - e.config.sampleRate) > .5)
-        return Status::unsupported; // streams are not resampled: author them at the engine rate
+    const double ratio = desc.sampleRate / e.config.sampleRate;
+    if (!(ratio >= StreamManager::minimumRatio * 2 && ratio <= StreamManager::maximumRatio / 2))
+        return Status::unsupported; // leaves an octave of pitch/Doppler headroom each way
     if (e.soundIndex.count(desc.id.value))
         return Status::rejected;
     if (e.freeSoundSlots.empty())
@@ -25,7 +26,7 @@ Status AudioEngine::registerStreamSound(const SoundDesc& desc, std::size_t chann
         asset->desc = desc;
         asset->channels = channels;
         asset->frames = frames;
-        asset->rateRatio = 1;
+        asset->rateRatio = ratio;
         asset->streamed = true;
         asset->looping = desc.loop;
         const auto slot = e.freeSoundSlots.back();
@@ -76,8 +77,13 @@ Status AudioEngine::loadBank(const SoundBankData& bank) {
     LoadedBank lb;
     lb.id = bank.id;
     auto rollback = [&](Status s) {
+        for (auto id : lb.segments)
+            (void)unregisterMusicSegment(id, 0);
+        for (auto id : lb.snapshots)
+            (void)unregisterSnapshot(id, 0);
         for (auto id : lb.sounds)
-            (void)unregisterSound(id);
+            if (unregisterSound(id) == Status::busy)
+                e.sounds[e.soundIndex.at(id.value)].unregisterWhenUnpinned = true;
         return s;
     };
     try {
@@ -115,12 +121,20 @@ Status AudioEngine::loadBank(const SoundBankData& bank) {
         for (const auto& c : bank.concurrency)
             if (auto s = registerConcurrencyGroup(c); s != Status::ok)
                 return rollback(s);
-        for (const auto& sn : bank.snapshots)
-            if (auto s = registerSnapshot(sn); s != Status::ok && s != Status::rejected)
+        for (const auto& sn : bank.snapshots) {
+            const auto s = registerSnapshot(sn);
+            if (s == Status::ok)
+                lb.snapshots.push_back(sn.id);
+            else if (s != Status::rejected)
                 return rollback(s);
-        for (const auto& seg : bank.segments)
-            if (auto s = registerMusicSegment(seg); s != Status::ok && s != Status::rejected)
+        }
+        for (const auto& seg : bank.segments) {
+            const auto s = registerMusicSegment(seg);
+            if (s == Status::ok)
+                lb.segments.push_back(seg.id);
+            else if (s != Status::rejected)
                 return rollback(s);
+        }
         lb.cues = bank.cues;
         lb.events = bank.events;
         e.banks.push_back(std::move(lb));
@@ -143,14 +157,28 @@ Status AudioEngine::unloadBank(BankId id) {
     const auto it = std::find_if(e.banks.begin(), e.banks.end(), [id](const LoadedBank& b) { return b.id == id; });
     if (it == e.banks.end())
         return Status::not_found;
-    const auto sounds = it->sounds;
+    const LoadedBank bank = std::move(*it);
     e.banks.erase(it);
+    // Instances started from this bank's cues stop (10 ms fade): their graphs leave with it.
+    const auto stopFrames = e.framesFromMs(10);
+    for (auto idx : e.denseInstances)
+        for (const auto& iv : e.instances[idx].voices)
+            if (e.voiceFor(iv.voice) &&
+                std::any_of(bank.cues.begin(), bank.cues.end(), [&](const CueDesc& c) { return c.id == iv.cue->id; }))
+                e.stopVoiceInternal(iv.voice.index, stopFrames);
     if (auto s = e.rebuildCatalog(); s != Status::ok)
         return s;
-    // Sounds still referenced by registered music segments stay resident (segments are
-    // immutable for the lifetime of the engine).
-    for (auto sid : sounds)
-        (void)unregisterSound(sid);
+    // Segments and snapshots fade out on the audio thread and are freed when acknowledged;
+    // sounds pinned by a fading segment are unregistered as soon as it is released.
+    for (auto sid : bank.segments)
+        (void)unregisterMusicSegment(sid);
+    for (auto sid : bank.snapshots)
+        (void)unregisterSnapshot(sid);
+    for (auto sid : bank.sounds) {
+        const auto st = unregisterSound(sid);
+        if (st == Status::busy)
+            e.sounds[e.soundIndex.at(sid.value)].unregisterWhenUnpinned = true;
+    }
     return Status::ok;
 }
 

@@ -239,6 +239,9 @@ Status MixerGraph::prepare(const MixerDesc& desc, double sampleRate, std::size_t
     snapshots_.assign(maxSnapshots, nullptr);
     active_.assign(maxSnapshots, {});
     activeCount_ = 0;
+    retiring_.assign(maxSnapshots, 0);
+    released_.assign(maxSnapshots, 0);
+    releasedCount_ = 0;
     frames_ = 0;
     return Status::ok;
 }
@@ -279,7 +282,7 @@ void MixerGraph::registerSnapshot(std::uint32_t slot, const CompiledSnapshot* s)
 }
 
 void MixerGraph::pushSnapshot(std::uint32_t slot, std::uint32_t fadeFrames) noexcept {
-    if (slot >= snapshots_.size() || !snapshots_[slot])
+    if (slot >= snapshots_.size() || !snapshots_[slot] || retiring_[slot])
         return;
     ActiveSnapshot* a = nullptr;
     for (std::size_t i = 0; i < activeCount_; ++i)
@@ -308,6 +311,27 @@ void MixerGraph::popSnapshot(std::uint32_t slot, std::uint32_t fadeFrames) noexc
         }
 }
 
+void MixerGraph::retireSnapshot(std::uint32_t slot, std::uint32_t fadeFrames) noexcept {
+    if (slot >= snapshots_.size())
+        return;
+    for (std::size_t i = 0; i < activeCount_; ++i)
+        if (active_[i].slot == slot) {
+            retiring_[slot] = 1;
+            popSnapshot(slot, fadeFrames);
+            return;
+        }
+    snapshots_[slot] = nullptr; // not active: released at once
+    if (releasedCount_ < released_.size())
+        released_[releasedCount_++] = slot;
+}
+
+bool MixerGraph::takeReleased(std::uint32_t& slot) noexcept {
+    if (!releasedCount_)
+        return false;
+    slot = released_[--releasedCount_];
+    return true;
+}
+
 float MixerGraph::snapshotWeight(std::uint32_t slot) const noexcept {
     for (std::size_t i = 0; i < activeCount_; ++i)
         if (active_[i].slot == slot)
@@ -324,6 +348,12 @@ void MixerGraph::advanceSnapshots(std::size_t frames) noexcept {
         else if (a.weight > a.target)
             a.weight = std::max(a.target, a.weight - move);
         if (a.target == 0 && a.weight <= 0) {
+            if (retiring_[a.slot]) {
+                retiring_[a.slot] = 0;
+                snapshots_[a.slot] = nullptr;
+                if (releasedCount_ < released_.size())
+                    released_[releasedCount_++] = a.slot;
+            }
             active_[i] = active_[--activeCount_];
             continue;
         }

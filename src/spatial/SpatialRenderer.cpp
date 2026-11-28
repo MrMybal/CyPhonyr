@@ -1,6 +1,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien. SPDX-License-Identifier: MIT
 #include "spatial/SpatialRenderer.h"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <new>
 namespace cyphonyr {
@@ -58,6 +59,35 @@ bool sameDirection(Vec3f a, Vec3f b, float cosine = 0.99999f) noexcept {
 }
 } // namespace
 
+SpatialRenderer::~SpatialRenderer() {
+    if (neuralRunning_.exchange(false) && neuralThread_.joinable())
+        neuralThread_.join();
+}
+
+// Worker: NeuralHrtfModel::predict (const, thread-safe) + designNeuralHrtf, published back
+// through a lock-free queue. Never touches audio-thread state.
+void SpatialRenderer::neuralWorker() {
+    NeuralRequest rq;
+    NeuralResult result;
+    while (neuralRunning_.load(std::memory_order_acquire)) {
+        if (!neuralRequests_.pop(rq)) {
+            std::this_thread::sleep_for(std::chrono::microseconds(250));
+            continue;
+        }
+        cydsp::NeuralHrtfParameters params;
+        if (neuralModel_.predict(toDsp(rq.direction), params) != cydsp::Status::ok)
+            continue;
+        result.slot = rq.slot;
+        result.token = rq.token;
+        result.direction = rq.direction;
+        if (cydsp::designNeuralHrtf(params, result.design) != cydsp::Status::ok)
+            continue;
+        while (!neuralResults_.push(result) && neuralRunning_.load(std::memory_order_acquire))
+            std::this_thread::sleep_for(std::chrono::microseconds(250));
+        neuralDesigns_.fetch_add(1, std::memory_order_relaxed);
+    }
+}
+
 Status SpatialRenderer::prepare(const SpatializerConfig& cfg, OutputMode mode, double rate, std::size_t block,
                                 std::size_t slotCount, const MixerDesc& mixer, const AcousticConfig& acoustics) {
     mode_ = mode;
@@ -93,6 +123,14 @@ Status SpatialRenderer::prepare(const SpatializerConfig& cfg, OutputMode mode, d
                 if (std::fabs(neuralModel_.info().sampleRate - rate) > .5)
                     return Status::unsupported; // the model rate must match the engine rate
                 hasNeural_ = true;
+                neuralAsync_ = cfg.neuralDesignThread;
+                if (neuralAsync_) {
+                    const auto capacity = std::max<std::size_t>(64, slotCount * 4);
+                    if (auto s = neuralRequests_.prepare(capacity); s != Status::ok)
+                        return s;
+                    if (auto s = neuralResults_.prepare(capacity); s != Status::ok)
+                        return s;
+                }
             }
             hoaOrder_ = std::min(7u, cfg.hoaOrder);
             busToHoa_.assign(mixer.buses.size(), -1);
@@ -140,7 +178,7 @@ Status SpatialRenderer::prepare(const SpatializerConfig& cfg, OutputMode mode, d
                 if (auto r = fromDsp(s->hrir.prepare(mono, hrtf_)); r != Status::ok)
                     return r;
             if (hasNeural_)
-                if (auto r = fromDsp(s->neural.prepare(mono, neuralModel_)); r != Status::ok)
+                if (auto r = fromDsp(s->neural.prepare(mono, neuralModel_, cydsp::NeuralBinauralOptions{.005, cfg.neuralTransitionHistoryFrames})); r != Status::ok)
                     return r;
             if (auto r = fromDsp(s->diffraction.prepare(mono)); r != Status::ok)
                 return r;
@@ -153,10 +191,34 @@ Status SpatialRenderer::prepare(const SpatializerConfig& cfg, OutputMode mode, d
             }
             slots_.push_back(std::move(s));
         }
+        if (neuralAsync_) {
+            neuralRunning_ = true;
+            neuralThread_ = std::thread([this] { neuralWorker(); });
+        }
     } catch (const std::bad_alloc&) {
         return Status::out_of_memory;
+    } catch (const std::system_error&) {
+        neuralRunning_ = false;
+        neuralAsync_ = false; // no thread available: fall back to synchronous designs
     }
     return Status::ok;
+}
+
+void SpatialRenderer::serviceNeural(std::uint32_t slot, SpatialSlot& s, const Vec3f& dir) noexcept {
+    if (s.hasPendingDesign) {
+        const auto st = s.neural.setDesign(s.pendingDesign, s.neuralReady ? transitionFrames_ : 0);
+        if (st == cydsp::Status::ok) {
+            s.neuralReady = true;
+            s.hasPendingDesign = false;
+        } // transition_in_progress: retry next block
+    }
+    const bool moved = !sameDirection(dir, s.neuralPending ? s.neuralRequested : s.neuralDir, neuralCos_);
+    if (!s.neuralPending && (moved || (!s.neuralReady && !s.hasPendingDesign))) {
+        if (neuralRequests_.push({slot, s.neuralToken, dir})) {
+            s.neuralPending = true;
+            s.neuralRequested = dir;
+        }
+    }
 }
 
 std::size_t SpatialRenderer::hoaLatency() const noexcept {
@@ -184,10 +246,28 @@ void SpatialRenderer::resetSlot(std::uint32_t slot) noexcept {
     s.diffractionMix = 0;
     s.diffractionWanted = false;
     s.reflectionCount = 0;
+    ++s.neuralToken; // results still in flight for the previous owner are discarded
+    s.neuralReady = s.neuralPending = s.hasPendingDesign = false;
+    s.neuralDir = s.neuralRequested = {};
 }
 
 void SpatialRenderer::beginBlock(std::size_t n) noexcept {
     frames_ = n;
+    if (neuralAsync_) {
+        const NeuralResult* r;
+        while ((r = neuralResults_.peek()) != nullptr) {
+            if (r->slot < slots_.size()) {
+                auto& s = *slots_[r->slot];
+                if (r->token == s.neuralToken) {
+                    s.pendingDesign = r->design;
+                    s.hasPendingDesign = true;
+                    s.neuralPending = false;
+                    s.neuralDir = r->direction;
+                }
+            }
+            neuralResults_.discard();
+        }
+    }
     for (auto& f : hoa_) {
         auto b = f->field.block(n);
         for (std::size_t ch = 0; ch < hoaChannels_; ++ch)
@@ -236,7 +316,9 @@ void SpatialRenderer::accumulate(SpatialSlot& s, SpatialMode mode, const float* 
         const bool neural = mode == SpatialMode::neuralHrtf && hasNeural_;
         if (!hasHrtf_ && !neural)
             break;
-        if (s.fresh || !sameDirection(dir, s.lastDir, neural ? neuralCos_ : 0.99999f) || s.mode != mode) {
+        if (neural && neuralAsync_) {
+            // designs arrive from the worker (serviceNeural)
+        } else if (s.fresh || !sameDirection(dir, s.lastDir, neural ? neuralCos_ : 0.99999f) || s.mode != mode) {
             const auto frames = s.fresh ? 0u : transitionFrames_;
             const auto st = neural ? s.neural.setDirection(toDsp(dir), frames) : s.hrir.setDirection(toDsp(dir), frames);
             if (st == cydsp::Status::ok)
@@ -369,7 +451,12 @@ void SpatialRenderer::render(std::uint32_t slot, const SpatialTarget& t, const f
         }
     }
     // ---- direct path, crossfading renderers when the mode changes ----
-    const SpatialMode wanted = t.mode == SpatialMode::none ? (hasVbap_ ? SpatialMode::vbap : SpatialMode::hrtf) : t.mode;
+    SpatialMode wanted = t.mode == SpatialMode::none ? (hasVbap_ ? SpatialMode::vbap : SpatialMode::hrtf) : t.mode;
+    if (wanted == SpatialMode::neuralHrtf && neuralAsync_) {
+        serviceNeural(slot, s, dir);
+        if (!s.neuralReady)
+            wanted = SpatialMode::hrtf; // analytic HRTF until the first neural design lands
+    }
     if (s.fresh || s.mode == wanted) {
         accumulate(s, wanted, direct, n, 1, 1, bus, mixer, dir);
     } else {

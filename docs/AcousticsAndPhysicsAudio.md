@@ -5,7 +5,7 @@
 | Output | Mode | CyDSP module |
 | --- | --- | --- |
 | `binaural` near | `hrtf` | `HrirBinaural` on a shared `HrtfSet` built from `analyticHrirs` on a spherical Fibonacci grid (no data file needed) |
-| `binaural` near (< `neuralDistance`) with a model | `neuralHrtf` | `NeuralBinaural` + `NeuralHrtfModel` (CYHRTF02 bytes in `SpatializerConfig::neuralModel`) |
+| `binaural` near (< `neuralDistance`) with a model | `neuralHrtf` | `NeuralBinaural` + `NeuralHrtfModel` (CYHRTF02 bytes in `SpatializerConfig::neuralModel`); `predict` + `designNeuralHrtf` run on a worker thread, designs are published lock-free and applied with `setDesign` (analytic HRTF until the first design) |
 | `binaural` far (> `hoaDistance`, bus `spatialHoa`) | `hoa` | `ambisonicCoefficients` (ACN/SN3D, order ≤ 7) into a per-bus field, one `HoaBinaural` decode per bus — constant cost |
 | stereo / quad / 5.1 / 7.1 | `vbap` | `VbapLayout` (2D, nearest fallback; LFE excluded) |
 

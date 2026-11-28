@@ -244,10 +244,19 @@ CY_TEST(bankCodecInjectionAndEngineLoad) {
     CY_CHECK_OK(engine.unloadBank(BankId{"Bank_Main"}));
     CY_CHECK(!engine.isBankLoaded(BankId{"Bank_Main"}));
     CY_CHECK(!engine.hasSound(SoundId{"beep"}));
-    CY_CHECK(engine.hasSound(SoundId{"pad"})); // pinned by the registered music segment
     (void)engine.postEvent(EventId{"Play_Beep"}, {}, &s);
     CY_CHECK(s == Status::not_found);
     CY_CHECK(engine.unloadBank(BankId{"Bank_Main"}) == Status::not_found);
+    // Segment and snapshot fade out on the audio thread, then everything is released.
+    Session after(engine, .6);
+    after.runUntil(.6);
+    CY_CHECK(!engine.hasSound(SoundId{"pad"}));
+    CY_CHECK(engine.pushSnapshot(snapshots::pause) == Status::not_found);
+    CY_CHECK(engine.playMusic(SegmentId{"Theme"}) == Status::not_found);
+    CY_CHECK(rms(after.channel(0, .5, .6)) < .1 * rms(after.channel(0, 0, .05))); // only the reverb tail decays
+    CY_CHECK(engine.telemetry().totalVoices == 0);
+    CY_CHECK_OK(engine.loadBank(bank)); // ids are free again: the bank reloads cleanly
+    CY_CHECK(engine.hasSound(SoundId{"pad"}));
 }
 
 CY_TEST(geometryProviderInjection) {
@@ -315,12 +324,12 @@ CY_TEST(synchronousStreamingIsBitExact) {
     CY_CHECK_OK(engine.initialize(cfg));
     constexpr std::size_t frames = 480000;
     auto data = rampData(frames);
-    CY_CHECK_OK(engine.registerStreamSound({SoundId{"ramp"}, 48000, false, 0, 0}, 2, frames, [data] {
+    CY_CHECK_OK(engine.registerStreamSound({SoundId{"ramp"}, 48000, false, 0, 0}, 2, frames, [=] {
         return std::make_unique<MemoryStreamSource>(data, 2, frames, 48000);
     }));
-    CY_CHECK(engine.registerStreamSound({SoundId{"bad"}, 44100, false, 0, 0}, 2, frames, [data] {
-        return std::make_unique<MemoryStreamSource>(data, 2, frames, 44100);
-    }) == Status::unsupported);
+    CY_CHECK(engine.registerStreamSound({SoundId{"lofi"}, 8000, false, 0, 0}, 2, frames, [=] {
+        return std::make_unique<MemoryStreamSource>(data, 2, frames, 8000);
+    }) == Status::unsupported); // outside the resampler envelope
     VoiceDesc d;
     d.sound = SoundId{"ramp"};
     d.bus = buses::music;
@@ -343,7 +352,7 @@ CY_TEST(threadedStreamingWithoutUnderrun) {
     CY_CHECK_OK(engine.initialize(cfg));
     constexpr std::size_t frames = 480000;
     auto data = rampData(frames);
-    CY_CHECK_OK(engine.registerStreamSound({SoundId{"ramp"}, 48000, false, 0, 0}, 2, frames, [data] {
+    CY_CHECK_OK(engine.registerStreamSound({SoundId{"ramp"}, 48000, false, 0, 0}, 2, frames, [=] {
         return std::make_unique<MemoryStreamSource>(data, 2, frames, 48000, 2.0); // slow "disk"
     }));
     VoiceDesc d;
@@ -365,7 +374,7 @@ CY_TEST(underrunsAreReportedNotFatal) {
     CY_CHECK_OK(engine.initialize(cfg));
     constexpr std::size_t frames = 480000;
     auto data = rampData(frames);
-    CY_CHECK_OK(engine.registerStreamSound({SoundId{"slow"}, 48000, false, 0, 0}, 2, frames, [data] {
+    CY_CHECK_OK(engine.registerStreamSound({SoundId{"slow"}, 48000, false, 0, 0}, 2, frames, [=] {
         return std::make_unique<MemoryStreamSource>(data, 2, frames, 48000, 30.0);
     }));
     VoiceDesc d;
@@ -389,7 +398,7 @@ CY_TEST(loopedStreamIsSeamless) {
     auto data = std::make_shared<std::vector<float>>(2 * frames);
     for (std::size_t i = 0; i < 2 * frames; ++i)
         (*data)[i] = float(i % frames) / float(frames) * .5f;
-    CY_CHECK_OK(engine.registerStreamSound({SoundId{"saw"}, 48000, true, 0, 0}, 2, frames, [data] {
+    CY_CHECK_OK(engine.registerStreamSound({SoundId{"saw"}, 48000, true, 0, 0}, 2, frames, [=] {
         return std::make_unique<MemoryStreamSource>(data, 2, frames, 48000);
     }));
     VoiceDesc d;
@@ -413,7 +422,7 @@ CY_TEST(virtualStreamVoiceKeepsItsClock) {
     CY_CHECK_OK(engine.initialize(cfg));
     constexpr std::size_t frames = 480000;
     auto data = rampData(frames);
-    CY_CHECK_OK(engine.registerStreamSound({SoundId{"ramp"}, 48000, false, 0, 0}, 2, frames, [data] {
+    CY_CHECK_OK(engine.registerStreamSound({SoundId{"ramp"}, 48000, false, 0, 0}, 2, frames, [=] {
         return std::make_unique<MemoryStreamSource>(data, 2, frames, 48000);
     }));
     VoiceDesc a;
@@ -432,6 +441,46 @@ CY_TEST(virtualStreamVoiceKeepsItsClock) {
     s.runUntil(3.0);
     CY_CHECK(engine.isPhysical(ida));
     CY_CHECK(outputIsRamp(s, s.at(2.5), s.at(.5), 0)); // stream consumed while virtual
+}
+
+CY_TEST(resampledStreamsFollowRatePitchAndDoppler) {
+    auto measure = [](float semitones, float velocity) {
+        EngineConfig cfg;
+        cfg.streaming.synchronous = true;
+        cfg.streaming.ringFrames = 16384;
+        cfg.spatial.airAbsorption = false;
+        AudioEngine engine;
+        (void)engine.initialize(cfg);
+        constexpr std::size_t frames = 441000; // 10 s at 44.1 kHz
+        auto data = std::make_shared<std::vector<float>>(2 * frames);
+        for (std::size_t i = 0; i < frames; ++i)
+            (*data)[i] = (*data)[frames + i] = float(std::sin(6.283185307179586 * 1000.0 * double(i) / 44100.0)) * .3f;
+        (void)engine.registerStreamSound({SoundId{"tone"}, 44100, false, 0, 0}, 2, frames, [=] {
+            return std::make_unique<MemoryStreamSource>(data, 2, frames, 44100);
+        });
+        VoiceDesc d;
+        d.sound = SoundId{"tone"};
+        d.pitchSemitones = semitones;
+        if (velocity != 0) {
+            d.emitter = engine.createEmitter({{20, 0, 0}, {velocity, 0, 0}, {}});
+            d.attenuation.minDistance = 100;
+        }
+        (void)engine.playVoice(d);
+        Session s(engine, 1.5, 960);
+        s.runUntil(1.5);
+        const auto ch = s.channel(0, .5, 1.5);
+        std::size_t crossings = 0;
+        for (std::size_t i = 1; i < ch.size(); ++i)
+            crossings += (ch[i - 1] < 0) != (ch[i] < 0);
+        return std::pair{double(crossings) * .5 * 48000 / double(ch.size()), engine.streamStats().underrunEvents};
+    };
+    const auto [base, u0] = measure(0, 0);        // 44.1 kHz source on a 48 kHz engine
+    const auto [octave, u1] = measure(12, 0);     // pitch shifted stream
+    const auto [doppler, u2] = measure(0, -34.3f); // approaching spatial stream
+    CY_CHECK_NEAR(base, 1000, 5);
+    CY_CHECK_NEAR(octave, 2000, 10);
+    CY_CHECK_NEAR(doppler, 1000 * 343.0 / (343.0 - 34.3), 10);
+    CY_CHECK(u0 == 0 && u1 == 0 && u2 == 0);
 }
 
 CY_TEST_MAIN("BanksAndStreamingRegression")

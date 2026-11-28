@@ -101,7 +101,7 @@ Status EngineImpl::initialize(const EngineConfig& c) {
     scratchQueries.reserve(c.acoustics.raysPerUpdate + 1);
     scratchResults.reserve(c.acoustics.raysPerUpdate + 1);
     scratchQueryVoice.reserve(c.acoustics.raysPerUpdate + 1);
-    if (auto s = streams.start(c.streaming, 2); s != Status::ok)
+    if (auto s = streams.start(c.streaming, 2, c.blockFrames); s != Status::ok)
         return s;
     if (auto s = fromDsp(tone.prepare(mono)); s != Status::ok)
         return s;

@@ -119,6 +119,9 @@ class AudioEngine {
     // fadeMs < 0 uses the snapshot's own fade time.
     [[nodiscard]] Status pushSnapshot(SnapshotId, float fadeMs = -1) noexcept;
     [[nodiscard]] Status popSnapshot(SnapshotId, float fadeMs = -1) noexcept;
+    // Fades the snapshot out (its own fade-out time when fadeMs < 0) and frees it once the
+    // audio thread acknowledged; the id can then be registered again.
+    [[nodiscard]] Status unregisterSnapshot(SnapshotId, float fadeMs = -1) noexcept;
     [[nodiscard]] Telemetry telemetry() const noexcept;
 
     // ---- game thread: parameters (RTPC, Switches, States) ----
@@ -152,6 +155,8 @@ class AudioEngine {
     [[nodiscard]] Status setMusicStemVolume(std::uint32_t stem, float volumeDb, float fadeMs = 500) noexcept;
     [[nodiscard]] Status triggerStinger(const StingerDesc&) noexcept;
     [[nodiscard]] Status stopMusic(float fadeMs = 500) noexcept;
+    // Fades out decks playing the segment, then frees it and unpins its stem sounds.
+    [[nodiscard]] Status unregisterMusicSegment(SegmentId, float fadeMs = 100) noexcept;
     void setMusicCallback(MusicCallback);
 
     // ---- game thread: geometric acoustics ----

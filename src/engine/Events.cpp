@@ -454,6 +454,23 @@ Status AudioEngine::stopMusic(float fadeMs) noexcept {
     c.ext.a = impl_->framesFromMs(fadeMs);
     return impl_->post(c) ? Status::ok : Status::queue_full;
 }
+Status AudioEngine::unregisterMusicSegment(SegmentId id, float fadeMs) noexcept {
+    if (!impl_)
+        return Status::not_initialized;
+    auto& e = *impl_;
+    const auto it = e.segmentIndex.find(id.value);
+    if (it == e.segmentIndex.end())
+        return Status::not_found;
+    Command c;
+    c.type = CommandType::musicForget;
+    c.ext.pointer = e.segments[it->second].get();
+    c.ext.a = e.framesFromMs(fadeMs);
+    if (!e.post(c))
+        return Status::queue_full;
+    e.segmentIndex.erase(it); // freed (and stems unpinned) on musicReleased
+    return Status::ok;
+}
+
 void AudioEngine::setMusicCallback(MusicCallback cb) {
     if (impl_)
         impl_->musicCallback = std::move(cb);

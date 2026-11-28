@@ -5,6 +5,7 @@
 // (AcousticPathRenderer). Everything is prepared up-front; render calls never allocate.
 #pragma once
 #include "cyphonyr/spatial/AcousticEngine.h"
+#include "cyphonyr/core/CommandQueue.h"
 #include "cyphonyr/spatial/Spatializer.h"
 #include "mixer/MixerGraph.h"
 #include <cydsp/spatial/AcousticPaths.h>
@@ -12,7 +13,9 @@
 #include <cydsp/spatial/NeuralHrtf.h>
 #include <cydsp/spatial/SpatialRendering.h>
 #include <array>
+#include <atomic>
 #include <memory>
+#include <thread>
 #include <vector>
 namespace cyphonyr::detail {
 inline constexpr std::size_t maxHoaChannels = 64; // order 7
@@ -42,9 +45,28 @@ struct SpatialSlot {
     bool diffractionWanted = false;
     std::array<std::array<float, 2>, maxReflectionsPerVoice> reflectionPan{};
     std::uint32_t reflectionCount = 0;
+    // asynchronous NeuralHRTF design
+    std::uint32_t neuralToken = 0;
+    bool neuralReady = false, neuralPending = false, hasPendingDesign = false;
+    Vec3f neuralDir{0, 0, 0};       // direction of the applied design
+    Vec3f neuralRequested{0, 0, 0}; // direction of the outstanding request
+    cydsp::NeuralHrtfDesign pendingDesign{};
+};
+struct NeuralRequest {
+    std::uint32_t slot = 0, token = 0;
+    Vec3f direction{1, 0, 0};
+};
+struct NeuralResult {
+    std::uint32_t slot = 0, token = 0;
+    Vec3f direction{1, 0, 0};
+    cydsp::NeuralHrtfDesign design{};
 };
 class SpatialRenderer {
   public:
+    SpatialRenderer() = default;
+    ~SpatialRenderer();
+    SpatialRenderer(const SpatialRenderer&) = delete;
+    SpatialRenderer& operator=(const SpatialRenderer&) = delete;
     Status prepare(const SpatializerConfig&, OutputMode, double sampleRate, std::size_t blockFrames,
                    std::size_t slots, const MixerDesc&, const AcousticConfig&);
     // ---- audio thread ----
@@ -64,11 +86,16 @@ class SpatialRenderer {
         return bus >= 0 && std::size_t(bus) < busToHoa_.size() && busToHoa_[std::size_t(bus)] >= 0;
     }
     [[nodiscard]] std::size_t hoaLatency() const noexcept;
+    [[nodiscard]] std::uint64_t neuralDesigns() const noexcept {
+        return neuralDesigns_.load(std::memory_order_relaxed);
+    }
 
   private:
     void accumulate(SpatialSlot&, SpatialMode, const float* mono, std::size_t n, float g0, float g1, int bus,
                     MixerGraph&, const Vec3f& dir) noexcept;
     void panGains(const Vec3f& dir, std::array<float, maxOutputChannels>& out) const noexcept;
+    void serviceNeural(std::uint32_t slot, SpatialSlot&, const Vec3f& dir) noexcept;
+    void neuralWorker();
     struct HoaField {
         int bus = -1;
         cydsp::AudioBuffer<float> field, out;
@@ -90,5 +117,11 @@ class SpatialRenderer {
     std::vector<int> busToHoa_;
     std::vector<std::unique_ptr<SpatialSlot>> slots_;
     std::size_t maxPaths_ = 0;
+    bool neuralAsync_ = false;
+    CommandQueue<NeuralRequest> neuralRequests_;
+    CommandQueue<NeuralResult> neuralResults_;
+    std::thread neuralThread_;
+    std::atomic<bool> neuralRunning_{false};
+    std::atomic<std::uint64_t> neuralDesigns_{0};
 };
 } // namespace cyphonyr::detail

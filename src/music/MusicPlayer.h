@@ -45,7 +45,14 @@ struct CompiledSegment {
     bool loop = true;
     std::uint16_t bus = 0;
 };
-enum MusicNotify : std::uint16_t { musicBeat = 1, musicBar = 2, musicStarted = 3, musicStinger = 4, musicStopped = 5 };
+enum MusicNotify : std::uint16_t {
+    musicBeat = 1,
+    musicBar = 2,
+    musicStarted = 3,
+    musicStinger = 4,
+    musicStopped = 5,
+    musicReleased = 6, // c = segment slot, no deck references it any more
+};
 
 class MusicPlayer {
   public:
@@ -57,6 +64,9 @@ class MusicPlayer {
     void stinger(std::uint64_t clock, const SoundAsset*, MusicSync, float gain) noexcept;
     void stop(std::uint32_t fadeFrames) noexcept;
     void forget(const SoundAsset*) noexcept; // a sound is being unregistered
+    // Fades out every deck playing `seg`, cancels a pending transition to it, then reports
+    // musicReleased once nothing references it.
+    void forgetSegment(const CompiledSegment*, std::uint32_t fadeFrames) noexcept;
     // ---- audio thread (render) ----
     void render(std::uint64_t clock, std::size_t n, MixerGraph&, CommandQueue<Notification>&) noexcept;
     [[nodiscard]] bool playing() const noexcept;
@@ -95,6 +105,8 @@ class MusicPlayer {
         std::uint32_t fadeOut = 0, fadeIn = 0;
         bool active = false;
     } pending_;
+    std::array<const CompiledSegment*, 16> retiring_{};
+    void reportReleased(CommandQueue<Notification>&) noexcept;
     cydsp::AudioBuffer<float> scratch_; // 2 x block
     std::vector<float> deckGain_, stemGain_;
     double rate_ = 48000;

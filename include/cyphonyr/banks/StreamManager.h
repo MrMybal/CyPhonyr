@@ -70,7 +70,8 @@ class StreamManager {
     ~StreamManager();
     StreamManager(const StreamManager&) = delete;
     StreamManager& operator=(const StreamManager&) = delete;
-    [[nodiscard]] Status start(const StreamConfig&, std::size_t maxChannels = 2);
+    // maxBlockFrames: largest audio-thread read (sizes the per-stream resamplers).
+    [[nodiscard]] Status start(const StreamConfig&, std::size_t maxChannels = 2, std::size_t maxBlockFrames = 4096);
     void stop() noexcept;
     // ---- game thread ----
     // Opens a stream on a free slot; the ring is prefilled synchronously (no initial
@@ -87,13 +88,21 @@ class StreamManager {
     // zero-filled and counted as underrun unless the stream reached its end. Returns false
     // once a non-looping stream is fully consumed.
     bool read(std::uint32_t slot, float* const* out, std::size_t channels, std::size_t frames) noexcept;
+    // Variable-rate read through the stream's cydsp::Resampler: `ratio` = source frames per
+    // output frame (source/engine rate x pitch x Doppler), clamped to [1/4, 4] and ramped
+    // over the block. The resampler is reset after a skip() (the caller fades in).
+    bool readResampled(std::uint32_t slot, float* const* out, std::size_t channels, std::size_t frames,
+                       double ratio) noexcept;
+    // Virtual voices: consumes frames * ratio source frames (fractional accumulator).
+    bool skip(std::uint32_t slot, std::size_t frames, double ratio) noexcept;
+    static constexpr double minimumRatio = .25, maximumRatio = 4;
 
   private:
     struct Slot;
     void fill(Slot&) noexcept;
     void run();
     StreamConfig config_;
-    std::size_t maxChannels_ = 2;
+    std::size_t maxChannels_ = 2, maxBlock_ = 4096;
     std::vector<std::unique_ptr<Slot>> slots_;
     std::thread thread_;
     std::atomic<bool> running_{false};

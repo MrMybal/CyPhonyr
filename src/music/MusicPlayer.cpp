@@ -108,6 +108,47 @@ void MusicPlayer::forget(const SoundAsset* a) noexcept {
             s.active = false;
 }
 
+void MusicPlayer::forgetSegment(const CompiledSegment* seg, std::uint32_t fade) noexcept {
+    if (!seg)
+        return;
+    if (pending_.active && pending_.seg == seg)
+        pending_.active = false;
+    bool queued = false;
+    for (auto& r : retiring_)
+        if (!r || r == seg) {
+            r = seg;
+            queued = true;
+            break;
+        }
+    for (auto& d : decks_)
+        if (d.active && d.seg == seg) {
+            if (!queued) {
+                d.active = false; // no retire slot left: cut
+                continue;
+            }
+            d.stopping = true;
+            d.gain.set(0, std::max<std::uint32_t>(1, fade));
+        }
+}
+
+void MusicPlayer::reportReleased(CommandQueue<Notification>& out) noexcept {
+    for (auto& r : retiring_) {
+        if (!r)
+            continue;
+        bool used = pending_.active && pending_.seg == r;
+        for (const auto& d : decks_)
+            used = used || (d.active && d.seg == r);
+        if (used)
+            continue;
+        Notification n;
+        n.type = NotificationType::extension;
+        n.kind = musicReleased;
+        n.c = r->slot;
+        if (out.push(n))
+            r = nullptr;
+    }
+}
+
 void MusicPlayer::startPending(std::uint64_t at, CommandQueue<Notification>& out) noexcept {
     for (auto& d : decks_)
         if (d.active && d.current) {
@@ -281,5 +322,6 @@ void MusicPlayer::render(std::uint64_t clock, std::size_t n, MixerGraph& mixer,
                 renderDeck(d, clock, split, n - split, mixer, out);
     }
     renderStingers(clock, n, mixer);
+    reportReleased(out);
 }
 } // namespace cyphonyr::detail

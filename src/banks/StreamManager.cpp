@@ -1,5 +1,6 @@
 // Copyright (c) 2026 MrMybal CyberAlien. SPDX-License-Identifier: MIT
 #include "cyphonyr/banks/StreamManager.h"
+#include <cydsp/processors/Resampler.h>
 #include <algorithm>
 #include <chrono>
 #include <new>
@@ -35,6 +36,12 @@ struct StreamManager::Slot {
     bool loop = false;
     std::vector<float> chunk;
     std::vector<float*> chunkPtr;
+    // audio-thread variable-rate reader
+    cydsp::Resampler<float> resampler;
+    std::vector<float> in, out; // 2 x maxIn / 2 x maxBlock planar scratch
+    std::size_t maxIn = 0;
+    bool resampling = false;
+    double skipAccumulator = 0;
 };
 
 StreamManager::StreamManager() = default;
@@ -42,13 +49,14 @@ StreamManager::~StreamManager() {
     stop();
 }
 
-Status StreamManager::start(const StreamConfig& cfg, std::size_t maxChannels) {
+Status StreamManager::start(const StreamConfig& cfg, std::size_t maxChannels, std::size_t maxBlockFrames) {
     stop();
     if (cfg.maxStreams == 0 || cfg.ringFrames < 64 || cfg.chunkFrames == 0 || cfg.chunkFrames > cfg.ringFrames ||
         maxChannels == 0 || maxChannels > 8)
         return Status::invalid_argument;
     config_ = cfg;
     maxChannels_ = maxChannels;
+    maxBlock_ = std::max<std::size_t>(16, maxBlockFrames);
     try {
         slots_.clear();
         for (std::uint32_t i = 0; i < cfg.maxStreams; ++i) {
@@ -56,6 +64,19 @@ Status StreamManager::start(const StreamConfig& cfg, std::size_t maxChannels) {
             s->ring.assign(std::size_t(cfg.ringFrames) * maxChannels, 0.f);
             s->chunk.assign(std::size_t(cfg.chunkFrames) * maxChannels, 0.f);
             s->chunkPtr.resize(maxChannels);
+            s->maxIn = std::size_t(double(maxBlock_) * maximumRatio) + 64;
+            s->in.assign(2 * s->maxIn, 0.f);
+            s->out.assign(2 * maxBlock_, 0.f);
+            cydsp::ResampleSpec spec;
+            spec.inputRate = spec.outputRate = 48000; // pure variable-ratio mode
+            spec.channels = 2;
+            spec.maxInputFrames = s->maxIn;
+            spec.maxOutputFrames = maxBlock_;
+            spec.minimumRatio = minimumRatio;
+            spec.maximumRatio = maximumRatio;
+            spec = cydsp::resampleSpecForQuality(spec, cydsp::ResampleQuality::economy);
+            if (auto r = fromDsp(s->resampler.prepare(spec)); r != Status::ok)
+                return r;
             slots_.push_back(std::move(s));
         }
         if (!cfg.synchronous) {
@@ -151,6 +172,8 @@ Status StreamManager::open(std::unique_ptr<IStreamSource> src, bool loop, std::u
         s.written.store(0, std::memory_order_relaxed);
         s.consumed.store(0, std::memory_order_relaxed);
         s.eof.store(false, std::memory_order_relaxed);
+        s.resampling = false;
+        s.skipAccumulator = 0;
         s.state.store(slotActive, std::memory_order_release);
         fill(s); // prefill the whole ring: playback starts without underrun
         slotOut = i;
@@ -220,6 +243,81 @@ bool StreamManager::read(std::uint32_t slot, float* const* out, std::size_t chan
         if (s.eof.load(std::memory_order_acquire) && s.written.load(std::memory_order_acquire) == c + n)
             return false; // fully consumed non-looping stream
         underrunFrames_.fetch_add(frames - n, std::memory_order_relaxed);
+        underrunEvents_.fetch_add(1, std::memory_order_relaxed);
+    }
+    return true;
+}
+
+bool StreamManager::readResampled(std::uint32_t slot, float* const* out, std::size_t channels, std::size_t frames,
+                                  double ratio) noexcept {
+    if (slot >= slots_.size() || frames > maxBlock_ || slots_[slot]->state.load(std::memory_order_acquire) != slotActive)
+        return read(slot, out, channels, frames); // zero-fills and reports the end
+    auto& s = *slots_[slot];
+    ratio = std::clamp(ratio, minimumRatio, maximumRatio);
+    if (!s.resampling) {
+        s.resampler.reset();
+        (void)s.resampler.setRatio(ratio, 0);
+        s.resampling = true;
+    } else {
+        (void)s.resampler.setRatio(ratio, frames);
+    }
+    float* outPtr[2] = {s.out.data(), s.out.data() + maxBlock_};
+    std::size_t produced = 0;
+    while (produced < frames) {
+        const std::uint64_t c = s.consumed.load(std::memory_order_relaxed);
+        const std::uint64_t available = s.written.load(std::memory_order_acquire) - c;
+        const std::size_t m = std::size_t(std::min<std::uint64_t>(available, s.maxIn));
+        if (m == 0)
+            break;
+        float* inPtr[2] = {s.in.data(), s.in.data() + s.maxIn};
+        for (std::size_t ch = 0; ch < 2; ++ch) {
+            const float* ring = s.ring.data() + std::min(ch, s.channels - 1) * s.capacity;
+            for (std::size_t i = 0; i < m; ++i)
+                inPtr[ch][i] = ring[(c + i) % s.capacity];
+        }
+        const float* inConst[2] = {inPtr[0], inPtr[1]};
+        float* dst[2] = {outPtr[0] + produced, outPtr[1] + produced};
+        const auto r = s.resampler.process(cydsp::AudioBlock<const float>(inConst, 2, m),
+                                           cydsp::AudioBlock<float>(dst, 2, frames - produced));
+        if (r.status != cydsp::Status::ok)
+            break;
+        s.consumed.store(c + r.inputConsumed, std::memory_order_release);
+        produced += r.outputProduced;
+        if (r.inputConsumed == 0 && r.outputProduced == 0)
+            break;
+    }
+    for (std::size_t ch = 0; ch < channels; ++ch) {
+        std::copy(outPtr[std::min<std::size_t>(ch, 1)], outPtr[std::min<std::size_t>(ch, 1)] + produced, out[ch]);
+        std::fill(out[ch] + produced, out[ch] + frames, 0.f);
+    }
+    if (produced < frames) {
+        if (s.eof.load(std::memory_order_acquire) &&
+            s.written.load(std::memory_order_acquire) == s.consumed.load(std::memory_order_relaxed))
+            return false;
+        underrunFrames_.fetch_add(frames - produced, std::memory_order_relaxed);
+        underrunEvents_.fetch_add(1, std::memory_order_relaxed);
+    }
+    return true;
+}
+
+bool StreamManager::skip(std::uint32_t slot, std::size_t frames, double ratio) noexcept {
+    if (slot >= slots_.size())
+        return false;
+    auto& s = *slots_[slot];
+    if (s.state.load(std::memory_order_acquire) != slotActive)
+        return false;
+    s.resampling = false;
+    s.skipAccumulator += double(frames) * std::clamp(ratio, minimumRatio, maximumRatio);
+    const auto whole = std::size_t(s.skipAccumulator);
+    s.skipAccumulator -= double(whole);
+    const std::uint64_t c = s.consumed.load(std::memory_order_relaxed);
+    const std::uint64_t available = s.written.load(std::memory_order_acquire) - c;
+    const auto n = std::size_t(std::min<std::uint64_t>(available, whole));
+    s.consumed.store(c + n, std::memory_order_release);
+    if (n < whole) {
+        if (s.eof.load(std::memory_order_acquire) && s.written.load(std::memory_order_acquire) == c + n)
+            return false;
+        underrunFrames_.fetch_add(whole - n, std::memory_order_relaxed);
         underrunEvents_.fetch_add(1, std::memory_order_relaxed);
     }
     return true;

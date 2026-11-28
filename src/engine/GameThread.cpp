@@ -469,6 +469,22 @@ void EngineImpl::processNotifications() {
             break;
         }
         case NotificationType::extension:
+            if (n.kind == musicReleased) {
+                if (n.c < segments.size() && segments[n.c]) {
+                    const auto& seg = *segments[n.c];
+                    for (std::uint32_t k = 0; k < seg.stemCount; ++k) {
+                        const auto slot = seg.stems[k] ? seg.stems[k]->slot : noSlot;
+                        if (slot >= sounds.size() || !sounds[slot].pins)
+                            continue;
+                        if (--sounds[slot].pins == 0 && sounds[slot].unregisterWhenUnpinned && sounds[slot].asset) {
+                            sounds[slot].unregisterWhenUnpinned = false;
+                            (void)owner->unregisterSound(sounds[slot].asset->desc.id);
+                        }
+                    }
+                    segments[n.c].reset();
+                }
+                break;
+            }
             if (n.kind >= musicBeat && n.kind <= musicStopped && musicCallback) {
                 MusicEvent ev;
                 ev.kind = n.kind == musicBeat      ? MusicEvent::Kind::beat
@@ -482,6 +498,10 @@ void EngineImpl::processNotifications() {
                 ev.frame = n.frame;
                 musicCallback(ev);
             }
+            break;
+        case NotificationType::snapshotReleased:
+            if (n.a < snapshotTable.size())
+                snapshotTable[n.a].reset();
             break;
         case NotificationType::soundReleased:
             if (n.a < sounds.size()) {
@@ -793,6 +813,23 @@ Status AudioEngine::popSnapshot(SnapshotId id, float fadeMs) noexcept {
     c.type = CommandType::popSnapshot;
     c.snapshot = {it->second, nullptr, e.framesFromMs(ms)};
     return e.post(c) ? Status::ok : Status::queue_full;
+}
+
+Status AudioEngine::unregisterSnapshot(SnapshotId id, float fadeMs) noexcept {
+    if (!impl_)
+        return Status::not_initialized;
+    auto& e = *impl_;
+    const auto it = e.snapshotIndex.find(id.value);
+    if (it == e.snapshotIndex.end())
+        return Status::not_found;
+    const float ms = fadeMs >= 0 ? fadeMs : e.snapshotTable[it->second]->fadeOutMs;
+    Command c;
+    c.type = CommandType::retireSnapshot;
+    c.snapshot = {it->second, nullptr, e.framesFromMs(ms)};
+    if (!e.post(c))
+        return Status::queue_full;
+    e.snapshotIndex.erase(it); // the table entry is freed on snapshotReleased
+    return Status::ok;
 }
 
 Telemetry AudioEngine::telemetry() const noexcept {

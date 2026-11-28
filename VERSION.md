@@ -1,5 +1,20 @@
 # CyPhonyr versions
 
+## 0.1.1 — 2026-11-28
+
+* Linux x64 validated (Ubuntu 24.04, GCC 13, `-Wall -Wextra -Wpedantic`): 8/8 suites, 0 warning.
+  Test portability fixes (`<cstddef>`, lambda captures).
+* NeuralHRTF filter design moved to a worker thread (`SpatializerConfig::neuralDesignThread`,
+  default on): the audio thread only applies published designs; voices use the analytic HRTF
+  until their first design lands. 64 NeuralHRTF voices: p99 10.4 ms -> 3.2 ms per 256-frame
+  block. Defaults: `neuralDistance` 40 m, `neuralUpdateDegrees` 2, replay history 128 frames.
+* Streamed sounds are resampled (`cydsp::Resampler`, variable ratio ×0.25–×4): any source
+  rate within an octave of headroom, pitch and Doppler now apply to streams. Unity-ratio
+  streams keep the bit-exact copy path.
+* `unregisterSnapshot` and `unregisterMusicSegment` (fade, audio-thread acknowledgement, then
+  release); `unloadBank` now releases the bank's segments, snapshots, pinned stems and stops
+  the instances started from its cues.
+
 ## 0.1.0 — 2026-11-28
 
 First complete implementation of the architecture plan (milestones 0 → 5).

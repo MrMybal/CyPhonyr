@@ -178,7 +178,7 @@ CY_TEST(streamingRenderWithoutAllocating) {
     auto data = std::make_shared<std::vector<float>>(2 * frames);
     for (std::size_t i = 0; i < data->size(); ++i)
         (*data)[i] = float(std::sin(double(i) * .01)) * .1f;
-    CY_CHECK_OK(engine.registerStreamSound({SoundId{"amb"}, 48000, true, 0, 0}, 2, frames, [data] {
+    CY_CHECK_OK(engine.registerStreamSound({SoundId{"amb"}, 48000, true, 0, 0}, 2, frames, [=] {
         return std::make_unique<MemoryStreamSource>(data, 2, frames, 48000);
     }));
     std::vector<PlayingId> ids;
@@ -186,6 +186,7 @@ CY_TEST(streamingRenderWithoutAllocating) {
         VoiceDesc d;
         d.sound = SoundId{"amb"};
         d.priority = std::uint8_t(100 + i * 10);
+        d.pitchSemitones = float(i % 3) * 2.f - 2.f; // exercises the resampling path
         ids.push_back(engine.playVoice(d));
     }
     cydsp::AudioBuffer<float> out;

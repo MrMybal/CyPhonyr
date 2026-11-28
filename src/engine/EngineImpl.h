@@ -66,12 +66,15 @@ struct GameSound {
     std::unique_ptr<SoundAsset> asset;
     bool pendingRelease = false;
     std::uint32_t pins = 0; // music segments referencing the sound
+    bool unregisterWhenUnpinned = false;
     StreamSourceFactory factory; // streamed sounds
     std::shared_ptr<const std::vector<float>> streamData;
 };
 struct LoadedBank {
     BankId id;
     std::vector<SoundId> sounds;
+    std::vector<SnapshotId> snapshots; // registered by this bank
+    std::vector<SegmentId> segments;
     std::vector<CueDesc> cues;
     std::vector<EventDesc> events;
 };
@@ -156,6 +159,7 @@ struct AudioVoice {
     SpatialTarget spatial;
     std::uint32_t exciter = noSlot;
     std::uint32_t stream = noSlot;
+    bool streamResampled = false; // sticky once a non-unity ratio was used (resampler latency)
 };
 struct VoiceSlot {
     std::uint32_t owner = noSlot;
