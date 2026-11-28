@@ -5,7 +5,7 @@
 // factories are DEFINED only by the opt-in targets:
 //   CyPhonyr::CyKive  (CYPHONYR_ENABLE_CYKIVE=ON) -> versioned .cykive / Git-friendly JSON
 //   CyPhonyr::CyFold  (CYPHONYR_ENABLE_CYFOLD=ON) -> fast PCM payload compression
-// and are wired to CyKive / CyFold once those libraries are finalised.
+// and can be wired to CyKive / CyFold once those libraries are finalised.
 #include "cyphonyr/banks/SoundBank.h"
 #include <memory>
 namespace cyphonyr::bridges {

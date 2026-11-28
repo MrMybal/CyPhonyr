@@ -40,3 +40,14 @@ First complete implementation of the architecture plan (milestones 0 → 5).
   (Device), CyKive / CyFold / Cyphys bridge skeletons (OFF).
 * Milestone 5 — real-time allocation proof (10 000 blocks), measurements, scripts,
   examples, consumer hand-off.
+
+## Known limitations and issue tracking
+
+CyPhonyr is distributed as development sources. Windows x64/MSVC and Linux x64/GCC are the established targets; macOS, Android and Clang remain unvalidated for 0.1.1. Real hardware playback needs device-specific testing.
+
+* Worker-designed NeuralHRTF is asynchronous and not bit-reproducible. Use analytic HRTF or synchronous design for reproducible offline captures, accounting for render cost.
+* Spatial voices downmix stereo assets to mono; early reflections are panned rather than HRTF-rendered.
+* Physics contact voices end when virtualized. Segment/snapshot retirement fades immediately rather than waiting for musical boundaries.
+* CyKive, CyFold and Cyphys bridge targets are skeletons, OFF by default, and return `unsupported` where not implemented.
+
+Use the [issue tracker](https://github.com/MrMybal/CyPhonyr/issues) for confirmed bugs and new reports. These notes describe limitations rather than a complete bug inventory.

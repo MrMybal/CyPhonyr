@@ -82,7 +82,7 @@ class AudioEngine {
     [[nodiscard]] Status unregisterSound(SoundId);
     [[nodiscard]] bool hasSound(SoundId) const noexcept;
     // Streamed sound: every voice opens its own read-ahead stream from `factory` (called on
-    // the game thread). Streams play at the engine rate (sampleRate must match) and pitch 1.
+    // the game thread). Streams are resampled to the engine rate; pitch and Doppler apply.
     [[nodiscard]] Status registerStreamSound(const SoundDesc&, std::size_t channels, std::uint64_t frames,
                                              StreamSourceFactory factory);
     [[nodiscard]] StreamStats streamStats() const noexcept;

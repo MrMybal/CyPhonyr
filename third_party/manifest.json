@@ -1,4 +1,37 @@
 {
-  "comment": "CyPhonyr vendors no third-party code. It depends only on CyDSP and CyAudioCore (Devices/Files, plugins OFF).",
-  "components": []
+  "comment": "Engine dependencies remain external CyDSP and CyAudioCore (Devices/Files). The generated manual contains CyDoc; its generation tools are separate from the engine runtime.",
+  "components": [
+    {
+      "name": "CyDoc",
+      "version": "0.2.0",
+      "license": "MIT",
+      "repository": "https://github.com/MrMybal/CyDoc",
+      "noticePath": "Documentation/DocData/assets/notices/CyDoc.txt",
+      "scope": "Generated offline documentation reader and build tools; no optional media modules."
+    },
+    {
+      "name": "marked",
+      "version": "17.0.6",
+      "license": "MIT",
+      "repository": "https://github.com/markedjs/marked",
+      "noticePath": "Documentation/DocData/assets/notices/marked.txt",
+      "scope": "Documentation generation only."
+    },
+    {
+      "name": "PrismJS",
+      "version": "1.30.0",
+      "license": "MIT",
+      "repository": "https://github.com/PrismJS/prism",
+      "noticePath": "Documentation/DocData/assets/notices/PrismJS.txt",
+      "scope": "Documentation generation only."
+    },
+    {
+      "name": "esbuild",
+      "version": "0.25.12",
+      "license": "MIT",
+      "repository": "https://github.com/evanw/esbuild",
+      "noticePath": "Documentation/DocData/assets/notices/esbuild.txt",
+      "scope": "Documentation generation only."
+    }
+  ]
 }

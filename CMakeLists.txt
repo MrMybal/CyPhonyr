@@ -140,6 +140,7 @@ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/CyPhonyrConfig.cmake ${CMAKE_CURRENT_B
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/CyPhonyr)
 install(FILES LICENSE third_party/manifest.json DESTINATION ${CMAKE_INSTALL_DATADIR}/CyPhonyr)
 install(DIRECTORY docs/ DESTINATION ${CMAKE_INSTALL_DATADIR}/CyPhonyr/docs)
+install(DIRECTORY Documentation/ DESTINATION ${CMAKE_INSTALL_DATADIR}/CyPhonyr/Documentation)
 
 # ---------------------------------------------------------------------------
 # Validation

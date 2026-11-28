@@ -1,8 +1,8 @@
 # Optional bridges, OFF by default. CyPhonyr compiles, loads/saves its own .cybank banks and
 # passes every test without them. When an option is turned ON the matching package is
 # required (find_package CONFIG); nothing is ever downloaded.
-#   CYPHONYR_ENABLE_CYKIVE -> CyPhonyr::CyKive       (CyKive::CyKive,  CyKive)
-#   CYPHONYR_ENABLE_CYFOLD -> CyPhonyr::CyFold       (CyFold::Core,    CyFold)
+#   CYPHONYR_ENABLE_CYKIVE -> CyPhonyr::CyKive       (CyKive::CyKive)
+#   CYPHONYR_ENABLE_CYFOLD -> CyPhonyr::CyFold       (CyFold::Core)
 #   CYPHONYR_ENABLE_CYPHYS -> CyPhonyr::CyphysBridge (Cyphys::Runtime)
 macro(cyphonyr_add_bridge target export source package dependency define)
     if(NOT TARGET ${dependency})

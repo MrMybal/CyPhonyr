@@ -14,7 +14,7 @@ target_link_libraries(server PRIVATE CyPhonyr::Core)       # headless (dedicated
 * Static libraries, C++20, MSVC `/W4` and GCC/Clang `-Wall -Wextra -Wpedantic` clean.
 * Install prefix layout (`cmake --install build/windows-x64-local --prefix build/install`):
   `include/cyphonyr`, `include/cydsp`, `include/cyaudio`, `lib/*.lib`,
-  `lib/cmake/{CyPhonyr,CyDSP,CyAudioCore}`, `share/CyPhonyr/{LICENSE,manifest.json,docs}`.
+  `lib/cmake/{CyPhonyr,CyDSP,CyAudioCore}`, `share/CyPhonyr/{LICENSE,manifest.json,docs,Documentation}`.
 * Never linked: `CyAudioCore::Plugins`, plugin worker, CyKive, CyFold, Cyphys.
 * Umbrella header: `#include <cyphonyr/CyPhonyr.h>`; device: `cyphonyr/device/AudioDeviceHost.h`,
   `cyphonyr/device/AudioFiles.h`.
