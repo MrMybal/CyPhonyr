@@ -52,8 +52,8 @@ CY_TEST(voicePoolAndMixerRenderWithoutAllocating) {
     Lcg rng{1};
     std::vector<EmitterHandle> emitters;
     for (int i = 0; i < 2000; ++i) {
-        const WorldPos p{(rng.next() - .5) * 600, (rng.next() - .5) * 600, rng.next() * 10};
-        emitters.push_back(engine.createEmitter({p, {float(rng.next() * 4 - 2), 0, 0}, {}}));
+        const DVec3 p{(rng.next() - .5) * 60000, -(rng.next() - .5) * 60000, rng.next() * 1000};
+        emitters.push_back(engine.createEmitter({.position = p, .velocity = {float(rng.next() * 400 - 200), 0, 0}}));
         VoiceDesc d;
         if (i % 3 == 0) {
             d.procedural = {ProceduralKind::sine, float(100 + i % 700), .03f};
@@ -78,10 +78,10 @@ CY_TEST(voicePoolAndMixerRenderWithoutAllocating) {
         // ---- game thread work (allowed to allocate) ----
         for (int k = 0; k < 20; ++k) {
             const auto idx = std::size_t(rng.next() * double(emitters.size()));
-            (void)engine.setEmitterPosition(emitters[idx], {(rng.next() - .5) * 600, (rng.next() - .5) * 600, 1});
+            (void)engine.setEmitterPosition(emitters[idx], {(rng.next() - .5) * 60000, -(rng.next() - .5) * 60000, 100});
         }
         if (block % 50 == 0)
-            CY_CHECK_OK(engine.setListener(0, {{(rng.next() - .5) * 100, 0, 0}, yawRotation(float(block) * .01f), {}, true}));
+            CY_CHECK_OK(engine.setListener(0, {.orientation = yaw(-float(block) * .01f), .position = {(rng.next() - .5) * 10000, 0, 0}}));
         if (block == 300)
             CY_CHECK_OK(engine.pushSnapshot(snapshots::combat));
         if (block == 900)
@@ -215,16 +215,16 @@ struct MovingWorld : IAcousticGeometryProvider {
             r[i].blocked = (q[i].tag + std::uint32_t(frame / 40)) % 3 == 0;
             r[i].transmission = {.4f, .2f, .05f};
             r[i].hasDiffraction = q[i].tag % 2 == 0;
-            r[i].diffraction = {3, 3, .3f, 0};
+            r[i].diffraction = {300, 300, 30, 0};
         }
     }
-    bool queryRoom(const WorldPos& p, AcousticRoomInfo& out) override {
-        out = {p.x > 0 ? 2u : 1u, 300 + 50.0 * (frame % 7), 300, {.2, .3, .4}};
+    bool queryRoom(const DVec3& p, AcousticRoomInfo& out) override {
+        out = {p.x > 0 ? 2u : 1u, (300 + 50.0 * (frame % 7)) * 1e6, 300 * 1e4, {.2, .3, .4}};
         return true;
     }
-    std::uint32_t traceReflections(const WorldPos& s, const WorldPos&, std::span<ReflectionPath> out) override {
+    std::uint32_t traceReflections(const DVec3& s, const DVec3&, std::span<ReflectionPath> out) override {
         for (auto& o : out)
-            o = {{s.x, s.y + 6, s.z}, {.7f, .6f, .5f}};
+            o = {{s.x, s.y - 600, s.z}, {.7f, .6f, .5f}};
         return std::uint32_t(out.size());
     }
 };
@@ -240,7 +240,7 @@ CY_TEST(fullEngineTenThousandBlocksWithoutAllocating) {
     cfg.maxPhysicalVoices = 64;
     cfg.maxVirtualVoices = 1024;
     cfg.spatial.hoaOrder = 7;
-    cfg.spatial.hoaDistance = 40;
+    cfg.spatial.hoaDistance = 4000;
     cfg.acoustics.raysPerUpdate = 96;
     cfg.acoustics.reflectionsPerVoice = 2;
 #ifdef CYPHONYR_TEST_NEURAL_MODEL
@@ -255,8 +255,8 @@ CY_TEST(fullEngineTenThousandBlocksWithoutAllocating) {
     CY_CHECK_OK(engine.initialize(cfg));
     MovingWorld world;
     engine.setAcousticProvider(&world);
-    const AcousticRoomInfo rooms[] = {{1, 300, 300, {.2, .3, .4}}, {2, 300, 300, {.2, .3, .4}}};
-    const AcousticPortalDesc portal[] = {{1, 1, 2, .2, .8, {.6, .4, .2}}};
+    const AcousticRoomInfo rooms[] = {{1, 3e8, 3e6, {.2, .3, .4}}, {2, 3e8, 3e6, {.2, .3, .4}}};
+    const AcousticPortalDesc portal[] = {{1, 1, 2, 20, .8, {.6, .4, .2}}};
     CY_CHECK_OK(engine.setAcousticPortals(rooms, portal));
     CY_CHECK_OK(engine.registerPhysicsMaterial({MaterialId{"Steel"}, 480, .4f, 1.3f, ModalSurfaceKind::plate}));
     ImpactSoundRule rule;
@@ -280,8 +280,9 @@ CY_TEST(fullEngineTenThousandBlocksWithoutAllocating) {
     Lcg rng{77};
     std::vector<EmitterHandle> emitters;
     for (int i = 0; i < 200; ++i) {
-        const double r = 1 + rng.next() * 120, a = rng.next() * 6.283185307179586;
-        emitters.push_back(engine.createEmitter({{r * std::cos(a), r * std::sin(a), 1}, {float(rng.next() * 6 - 3), 0, 0}, {}}));
+        const double r = 100 + rng.next() * 12000, a = rng.next() * 6.283185307179586;
+        emitters.push_back(engine.createEmitter(
+            {.position = {r * std::cos(a), -r * std::sin(a), 100}, .velocity = {float(rng.next() * 600 - 300), 0, 0}}));
         VoiceDesc d;
         if (i % 2)
             d.sound = SoundId{"loop"};
@@ -304,15 +305,17 @@ CY_TEST(fullEngineTenThousandBlocksWithoutAllocating) {
         world.frame = block;
         for (int k = 0; k < 8; ++k) {
             const auto idx = std::size_t(rng.next() * double(emitters.size()));
-            const double r = 1 + rng.next() * 120, a = rng.next() * 6.283185307179586;
-            (void)engine.setEmitterPosition(emitters[idx], {r * std::cos(a), r * std::sin(a), 1});
+            const double r = 100 + rng.next() * 12000, a = rng.next() * 6.283185307179586;
+            (void)engine.setEmitterPosition(emitters[idx], {r * std::cos(a), -r * std::sin(a), 100});
         }
-        CY_CHECK_OK(engine.setListener(0, {{std::sin(block * .001) * 20, 0, 0}, yawRotation(float(block) * .002f), {1, 0, 0}, true}));
+        CY_CHECK_OK(engine.setListener(0, {.orientation = yaw(-float(block) * .002f),
+                                           .position = {std::sin(block * .001) * 2000, 0, 0},
+                                           .velocity = {100, 0, 0}}));
         if (block % 37 == 0) {
             ContactImpactEvent ev;
             ev.contactId = std::uint64_t(block);
-            ev.worldPos = {rng.next() * 10, rng.next() * 10, 0};
-            ev.impulse = float(.1 + rng.next());
+            ev.worldPos = {rng.next() * 1000, -rng.next() * 1000, 0};
+            ev.impulse = float(10 + 100 * rng.next()); // kg.cm/s
             ev.materialA = MaterialId{"Steel"};
             (void)engine.onContact(ev);
         }
@@ -320,9 +323,9 @@ CY_TEST(fullEngineTenThousandBlocksWithoutAllocating) {
             ContactImpactEvent slide;
             slide.phase = ContactImpactEvent::Phase::persist;
             slide.contactId = 1u << 30;
-            slide.worldPos = {3, 1, 0};
-            slide.tangentialSlideSpeed = 1.5f;
-            slide.normalForce = 20;
+            slide.worldPos = {300, -100, 0};
+            slide.tangentialSlideSpeed = 150; // cm/s
+            slide.normalForce = 2000;         // kg.cm/s^2 (20 N)
             slide.materialA = MaterialId{"Steel"};
             (void)engine.onContact(slide);
         }

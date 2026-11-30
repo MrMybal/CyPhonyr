@@ -97,11 +97,20 @@ class ISoundBankCodec {
     [[nodiscard]] virtual Status decode(std::span<const std::byte> in, SoundBankData& out,
                                         const CompressorRegistry& compressors) = 0;
 };
-// Built-in self-contained binary codec: ".cybank" v1 (little-endian, sectioned, CRC-32 per
+// Result of reading a ".cybank" header without decoding the bank: why it can or cannot be read.
+struct BankFormatCheck {
+    Status status = Status::ok;   // ok, format_error or version_mismatch
+    std::uint32_t fileVersion = 0; // 0 when the header is unreadable
+    const char* message = "";     // one line for logs and tools; "" when status is ok
+};
+// Built-in self-contained binary codec: ".cybank" format 2 (little-endian, sectioned, CRC-32 per
 // section, per-section compressor id, forward-compatible unknown sections are skipped).
+// Format 2 stores every distance in centimetres (Cyngine units). Format 1 (CyPhonyr 0.1,
+// metres) is refused: decode() returns version_mismatch and checkHeader() says why.
 class NativeBankCodec final : public ISoundBankCodec {
   public:
-    static constexpr std::uint32_t formatVersion = 1;
+    static constexpr std::uint32_t formatVersion = 2;
+    [[nodiscard]] static BankFormatCheck checkHeader(std::span<const std::byte> in) noexcept;
     [[nodiscard]] std::uint32_t id() const noexcept override {
         return fourcc('C', 'Y', 'B', 'K');
     }

@@ -2,6 +2,7 @@
 #pragma once
 #include "cyphonyr/events/ParameterSystem.h"
 #include "cyphonyr/voices/VoicePool.h"
+#include <cysokl/types/Random.h>
 #include <cstdint>
 #include <vector>
 namespace cyphonyr {
@@ -146,6 +147,6 @@ class CueState {
         std::uint32_t sequence = 0;
     };
     std::vector<NodeState> nodes_;
-    std::uint64_t rng_ = 1;
+    cysokl::Pcg32 rng_; // reproducible picks (same sequence on every platform)
 };
 } // namespace cyphonyr

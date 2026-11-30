@@ -2,7 +2,7 @@
 #include "cyphonyr/banks/SoundBank.h"
 #include <algorithm>
 #include <array>
-#include <cmath>
+#include <cyskalyr/core/Scalar.h>
 #include <cstring>
 #include <fstream>
 #include <new>
@@ -38,8 +38,8 @@ BankSound BankSound::fromPlanar(const SoundDesc& desc, std::span<const float* co
     for (const float* ch : channels)
         for (std::uint64_t i = 0; i < frames; ++i) {
             if (format == SampleFormat::int16) {
-                const float v = std::clamp(ch[i], -1.f, 1.f);
-                const auto q = std::int16_t(std::lrint(v * 32767.f));
+                const float v = cyskalyr::clamp(ch[i], -1.f, 1.f);
+                const auto q = std::int16_t(cyskalyr::roundEven(v * 32767.f));
                 const auto u = std::uint16_t(q);
                 s.payload[at++] = std::byte(u & 0xFF);
                 s.payload[at++] = std::byte(u >> 8);

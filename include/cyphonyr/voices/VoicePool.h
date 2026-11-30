@@ -9,8 +9,8 @@ namespace cyphonyr {
 enum class DistanceCurve : std::uint8_t { inverse, linear, exponential };
 struct Attenuation {
     DistanceCurve curve = DistanceCurve::inverse;
-    float minDistance = 1;   // full level inside this radius
-    float maxDistance = 200; // distance clamp (linear curve reaches silence here)
+    float minDistance = 100;   // cm: full level inside this radius
+    float maxDistance = 20000; // cm: distance clamp (linear curve reaches silence here)
     float rolloff = 1;
 };
 // Diagnostic / synthetic generators usable without any audio file.

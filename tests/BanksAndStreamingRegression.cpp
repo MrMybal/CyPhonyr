@@ -185,6 +185,16 @@ CY_TEST(corruptionAndVersionsAreDetected) {
     auto future = bytes;
     future[8] = std::byte{9}; // format version 9
     CY_CHECK(codec.decode(future, out, {}) == Status::version_mismatch);
+    CY_CHECK(NativeBankCodec::checkHeader(future).fileVersion == 9);
+    // Format 1 (CyPhonyr 0.1, metres) is refused with an explanation, never converted.
+    CY_CHECK(bytes[8] == std::byte{2} && NativeBankCodec::checkHeader(bytes).status == Status::ok);
+    auto old = bytes;
+    old[8] = std::byte{1};
+    CY_CHECK(codec.decode(old, out, {}) == Status::version_mismatch);
+    const auto check = NativeBankCodec::checkHeader(old);
+    CY_CHECK(check.status == Status::version_mismatch && check.fileVersion == 1);
+    CY_CHECK(std::strstr(check.message, "format 1") != nullptr && std::strstr(check.message, "rebuild") != nullptr);
+    std::printf("    format 1 refused: %s\n", check.message);
     CY_CHECK(codec.decode(std::span(bytes).first(10), out, {}) == Status::format_error);
 }
 
@@ -273,11 +283,11 @@ CY_TEST(geometryProviderInjection) {
     } provider;
     AudioEngine engine;
     CY_CHECK_OK(engine.initialize());
-    const auto e = engine.createEmitter({{5, 0, 0}, {}, {}});
+    const auto e = engine.createEmitter({.position = {500, 0, 0}});
     VoiceDesc d;
     d.procedural = {ProceduralKind::sine, 300, .3f};
     d.emitter = e;
-    d.attenuation.minDistance = 100;
+    d.attenuation.minDistance = 10000;
     (void)engine.playVoice(d);
     Session open(engine, .3);
     open.runUntil(.3);
@@ -462,8 +472,8 @@ CY_TEST(resampledStreamsFollowRatePitchAndDoppler) {
         d.sound = SoundId{"tone"};
         d.pitchSemitones = semitones;
         if (velocity != 0) {
-            d.emitter = engine.createEmitter({{20, 0, 0}, {velocity, 0, 0}, {}});
-            d.attenuation.minDistance = 100;
+            d.emitter = engine.createEmitter({.position = {2000, 0, 0}, .velocity = {velocity, 0, 0}});
+            d.attenuation.minDistance = 10000;
         }
         (void)engine.playVoice(d);
         Session s(engine, 1.5, 960);
@@ -476,10 +486,10 @@ CY_TEST(resampledStreamsFollowRatePitchAndDoppler) {
     };
     const auto [base, u0] = measure(0, 0);        // 44.1 kHz source on a 48 kHz engine
     const auto [octave, u1] = measure(12, 0);     // pitch shifted stream
-    const auto [doppler, u2] = measure(0, -34.3f); // approaching spatial stream
+    const auto [doppler, u2] = measure(0, -3430); // approaching spatial stream (cm/s)
     CY_CHECK_NEAR(base, 1000, 5);
     CY_CHECK_NEAR(octave, 2000, 10);
-    CY_CHECK_NEAR(doppler, 1000 * 343.0 / (343.0 - 34.3), 10);
+    CY_CHECK_NEAR(doppler, 1000 * 34300.0 / (34300.0 - 3430.0), 10);
     CY_CHECK(u0 == 0 && u1 == 0 && u2 == 0);
 }
 

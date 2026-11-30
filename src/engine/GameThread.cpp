@@ -1,10 +1,10 @@
 // Copyright (c) 2026 MrMybal CyberAlien. SPDX-License-Identifier: MIT
 // Game-thread side of the engine: registries, voice lifetime, scoring/virtualization,
 // concurrency. Everything here may allocate; nothing here runs on the audio thread.
+#include "core/DspFrame.h"
 #include "engine/EngineImpl.h"
 #include <cydsp/spatial/SpatialMath.h>
 #include <algorithm>
-#include <cmath>
 #include <new>
 namespace cyphonyr {
 using namespace detail;
@@ -20,37 +20,22 @@ const GameVoice* EngineImpl::voiceFor(PlayingId id) const noexcept {
     return const_cast<EngineImpl*>(this)->voiceFor(id);
 }
 
-RelativeGeometry EngineImpl::geometryFor(const EmitterState& e) const noexcept {
+Geometry EngineImpl::geometryFor(const EmitterState& e) const noexcept {
     // Nearest active listener (multi-listener / split-screen).
-    RelativeGeometry best;
+    Geometry best;
     bool found = false;
     double bestDistance = 0;
     for (std::uint32_t i = 0; i < maxListeners; ++i) {
         if (!listeners[i].active)
             continue;
-        const double d = distance(e.position, listeners[i].position);
+        const double d = cyskalyr::distance(e.position, listeners[i].position);
         if (!found || d < bestDistance) {
-            best = relativeTo(listeners[i], e, i);
+            best = relativeGeometry(listeners[i], e, i);
             bestDistance = d;
             found = true;
         }
     }
     return best;
-}
-
-float EngineImpl::distanceGainFor(const Attenuation& a, float d) const noexcept {
-    cydsp::DistanceAttenuation da;
-    da.model = a.curve == DistanceCurve::linear        ? cydsp::DistanceModel::linear
-               : a.curve == DistanceCurve::exponential ? cydsp::DistanceModel::exponential
-                                                       : cydsp::DistanceModel::inverse;
-    da.referenceMetres = std::max(1e-3f, a.minDistance);
-    da.maximumMetres = std::max(a.maxDistance, a.minDistance + 1e-3f);
-    da.rolloff = a.rolloff;
-    da.clampDistance = true;
-    double g = 1;
-    if (cydsp::distanceGain(std::max(0.f, d), da, g) != cydsp::Status::ok)
-        return 1;
-    return float(g);
 }
 
 namespace {
@@ -61,16 +46,16 @@ float bandsToLowpass(float low, float high) noexcept {
     float r = high / low;
     if (r >= .98f)
         return 0.f;
-    r = std::max(r, 1e-4f);
-    const float fc = 8000.f / std::pow(1.f / (r * r) - 1.f, .25f);
-    return std::clamp(fc, 80.f, 20000.f);
+    r = cyskalyr::max(r, 1e-4f);
+    const float fc = 8000.f / cyskalyr::pow(1.f / (r * r) - 1.f, .25f);
+    return cyskalyr::clamp(fc, 80.f, 20000.f);
 }
 float combineLowpass(float a, float b) noexcept {
     if (a <= 0)
         return b;
     if (b <= 0)
         return a;
-    return std::min(a, b);
+    return cyskalyr::min(a, b);
 }
 } // namespace
 
@@ -82,14 +67,11 @@ void EngineImpl::refreshVoice(GameVoice& v) noexcept {
         if (e.alive && e.generation == v.desc.emitter.generation)
             v.lastEmitter = e.state;
         v.geometry = geometryFor(v.lastEmitter);
-        v.distanceGain = distanceGainFor(v.desc.attenuation, v.geometry.distance);
-        if (v.desc.dopplerEnabled) {
-            double r = 1;
-            if (doppler.ratio(v.geometry.sourceRadial, v.geometry.listenerRadial, r) == cydsp::Status::ok)
-                v.dopplerRatio = float(r);
-        }
-        if (config.spatial.airAbsorption && v.geometry.distance > 1) {
-            const cydsp::MediumSegment seg{double(v.geometry.distance), air};
+        v.distanceGain = distanceGain(v.desc.attenuation, v.geometry.distance);
+        if (v.desc.dopplerEnabled)
+            v.dopplerRatio = doppler.ratio(v.geometry.sourceRadial, v.geometry.listenerRadial);
+        if (config.spatial.airAbsorption && v.geometry.distance > 100) { // beyond 1 m
+            const cydsp::MediumSegment seg{metresForDsp(v.geometry.distance), air};
             cydsp::AcousticTravel travel;
             if (cydsp::acousticTravel(std::span<const cydsp::MediumSegment>(&seg, 1), travel) == cydsp::Status::ok)
                 v.airLowpass = bandsToLowpass(float(travel.bandGains[0]), float(travel.bandGains[2]));
@@ -135,7 +117,7 @@ PlayingId EngineImpl::startVoice(const VoiceDesc& desc, Status& status) noexcept
             status = Status::io_error;
             return false;
         }
-        const auto start = std::uint64_t(std::max(0.f, desc.startOffsetSeconds) * asset->desc.sampleRate);
+        const auto start = std::uint64_t(cyskalyr::max(0.f, desc.startOffsetSeconds) * asset->desc.sampleRate);
         if (auto s = streams.open(std::move(src), asset->desc.loop, start, stream); s != Status::ok) {
             status = s;
             return false;
@@ -217,7 +199,7 @@ PlayingId EngineImpl::startVoice(const VoiceDesc& desc, Status& status) noexcept
     v.group = group;
     v.soundSlot = soundSlot;
     v.startOrder = ++startCounter;
-    v.pitchRatio = std::exp2(desc.pitchSemitones / 12.f);
+    v.pitchRatio = cyskalyr::exp2(desc.pitchSemitones / 12.f);
     v.state = PhysState::virtualVoice;
     v.slot = noSlot;
     v.sendDb = desc.reverbSendDb;
@@ -314,16 +296,17 @@ void EngineImpl::sendParams(GameVoice& v, std::uint32_t index, bool force) noexc
     const float pitch = v.pitchRatio * float(asset ? asset->rateRatio : 1.0) * v.dopplerRatio;
     const float lowpass = combineLowpass(v.lowpassHz, combineLowpass(v.airLowpass, v.occlusionLowpass));
     const bool physical = v.state == PhysState::physical;
-    const Vec3f d = v.geometry.local - v.sentLocal;
-    const bool moved = dot(d, d) > 1e-8f * std::max(1.f, dot(v.sentLocal, v.sentLocal));
-    const bool gainChanged = std::fabs(gain - v.sentGain) > 1e-5f * std::max(1.f, v.sentGain);
+    const Vec3 d = v.geometry.local - v.sentLocal;
+    // Moved by more than 1e-4 of the distance (at least 0.1 mm): 1e4 cm^2 = 1 m^2.
+    const bool moved = cyskalyr::dot(d, d) > 1e-8f * cyskalyr::max(1e4f, cyskalyr::dot(v.sentLocal, v.sentLocal));
+    const bool gainChanged = cyskalyr::abs(gain - v.sentGain) > 1e-5f * cyskalyr::max(1.f, v.sentGain);
     const bool pitchChanged = pitch != v.sentPitch;
-    const bool filterChanged = std::fabs(lowpass - v.sentLowpass) > .002f * std::max(1.f, v.sentLowpass);
+    const bool filterChanged = cyskalyr::abs(lowpass - v.sentLowpass) > .002f * cyskalyr::max(1.f, v.sentLowpass);
     const bool acousticChanged = v.mode != v.sentMode || v.diffraction != v.sentDiffraction || v.diffraction;
     if (physical && (v.reflectionsDirty || v.reflections != v.sentReflections)) {
         const auto& l = listeners[v.geometry.listener];
-        const float c = std::max(1.f, config.spatial.speedOfSound);
-        const float direct = std::max(1e-3f, v.geometry.distance);
+        const float c = cyskalyr::max(100.f, config.spatial.speedOfSound); // cm/s, at least 1 m/s
+        const float direct = cyskalyr::max(.1f, v.geometry.distance); // cm, at least 1 mm
         const std::uint32_t count = std::min<std::uint32_t>(v.reflections, std::uint32_t(maxReflectionsPerVoice));
         bool ok = true;
         for (std::uint32_t k = 0; k < std::max<std::uint32_t>(count, 1) && ok; ++k) {
@@ -336,13 +319,13 @@ void EngineImpl::sendParams(GameVoice& v, std::uint32_t index, bool force) noexc
             if (k < count) {
                 EmitterState image;
                 image.position = v.paths[k].imageSource;
-                const auto g = relativeTo(l, image);
+                const auto g = relativeGeometry(l, image);
                 r.direction = g.local;
-                r.delaySeconds = std::max(0.f, (g.distance - direct) / c);
-                const float spread = distanceGainFor(v.desc.attenuation, g.distance) /
-                                     std::max(1e-6f, distanceGainFor(v.desc.attenuation, direct));
+                r.delaySeconds = cyskalyr::max(0.f, (g.distance - direct) / c);
+                const float spread = distanceGain(v.desc.attenuation, g.distance) /
+                                     cyskalyr::max(1e-6f, distanceGain(v.desc.attenuation, direct));
                 for (int b = 0; b < 3; ++b)
-                    r.gains[b] = std::clamp(v.paths[k].bandGains[std::size_t(b)] * spread, 0.f, 1.f);
+                    r.gains[b] = cyskalyr::clamp(v.paths[k].bandGains[std::size_t(b)] * spread, 0.f, 1.f);
             } else {
                 r.direction = {1, 0, 0};
                 r.delaySeconds = 0;
@@ -521,9 +504,9 @@ void AudioEngine::update(double dt) {
     if (!impl_)
         return;
     auto& e = *impl_;
-    e.now += std::max(0.0, dt);
-    e.params.advance(std::max(0.0, dt));
-    e.lastDt = std::max(0.0, dt);
+    e.now += cyskalyr::max(0.0, dt);
+    e.params.advance(cyskalyr::max(0.0, dt));
+    e.lastDt = cyskalyr::max(0.0, dt);
     if (e.config.streaming.synchronous)
         e.streams.pump();
     e.processNotifications();
@@ -611,7 +594,7 @@ Status AudioEngine::setListener(std::uint32_t index, const ListenerState& l) noe
     if (index >= maxListeners)
         return Status::invalid_argument;
     impl_->listeners[index] = l;
-    impl_->listeners[index].orientation = normalize(l.orientation);
+    impl_->listeners[index].orientation = cyskalyr::normalizeOr(l.orientation);
     return Status::ok;
 }
 ListenerState AudioEngine::listener(std::uint32_t index) const noexcept {
@@ -653,7 +636,7 @@ Status AudioEngine::setEmitter(EmitterHandle h, const EmitterState& s) noexcept 
     e.emitters[h.index].state = s;
     return Status::ok;
 }
-Status AudioEngine::setEmitterPosition(EmitterHandle h, WorldPos p) noexcept {
+Status AudioEngine::setEmitterPosition(EmitterHandle h, const cyskalyr::DVec3& p) noexcept {
     if (!impl_)
         return Status::not_initialized;
     auto& e = *impl_;
@@ -698,7 +681,7 @@ Status AudioEngine::setVoicePitch(PlayingId id, float semitones) noexcept {
     if (!v)
         return Status::not_found;
     v->desc.pitchSemitones = semitones;
-    v->pitchRatio = std::exp2(semitones / 12.f);
+    v->pitchRatio = cyskalyr::exp2(semitones / 12.f);
     return Status::ok;
 }
 bool AudioEngine::isPlaying(PlayingId id) const noexcept {
@@ -773,7 +756,7 @@ Status AudioEngine::registerSnapshot(const SnapshotDesc& d) {
             if (i < 0)
                 return Status::not_found;
             c->volumeDb[std::size_t(i)] = b.volumeDb;
-            c->lowpassHz[std::size_t(i)] = b.lowpassHz > 0 ? std::max(20.f, b.lowpassHz) : 0.f;
+            c->lowpassHz[std::size_t(i)] = b.lowpassHz > 0 ? cyskalyr::max(20.f, b.lowpassHz) : 0.f;
         }
         Command cmd;
         cmd.type = CommandType::registerSnapshot;

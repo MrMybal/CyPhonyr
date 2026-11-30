@@ -29,22 +29,22 @@ struct SpatializerConfig {
     // first design arrives). false = synchronous design in the callback (bit-exact offline
     // reproducibility, much higher audio-thread cost).
     bool neuralDesignThread = true;
-    float neuralDistance = 40;           // metres (near-field voices only)
+    float neuralDistance = 4000;         // cm (near-field voices only)
     float neuralUpdateDegrees = 2;
     // Raw-input replay used by cydsp::NeuralBinaural when a new design fades in (CPU cost
     // paid on the audio thread at each design update).
     std::size_t neuralTransitionHistoryFrames = 128;
     unsigned hoaOrder = 3;               // 0 disables the HOA far field; up to 7
-    float hoaDistance = 60;              // metres beyond which binaural voices move to HOA
+    float hoaDistance = 6000;            // cm beyond which binaural voices move to HOA
     // --- shared ---
     float directionTransitionMs = 6;     // HRTF / NeuralHRTF direction crossfade
-    float speedOfSound = 343;
+    float speedOfSound = 34300;          // cm/s
     float dopplerIntensity = 1;
     float dopplerMaxSemitones = 12;
     bool airAbsorption = true;           // cydsp::airMedium + acousticTravel -> lowpass
     float temperatureCelsius = 20, humidityPercent = 50;
 };
-// Loudspeaker directions (listener frame, +X front, +Y left) used for VBAP. LFE channels get
-// a zero direction (excluded from panning).
-[[nodiscard]] std::span<const Vec3f> speakerLayout(OutputMode) noexcept;
+// Loudspeaker directions (unit vectors in the listener frame: +X front, +Y right; the left
+// speakers have y < 0) used for VBAP. LFE channels get a zero direction (excluded from panning).
+[[nodiscard]] std::span<const cyskalyr::Vec3> speakerLayout(OutputMode) noexcept;
 } // namespace cyphonyr

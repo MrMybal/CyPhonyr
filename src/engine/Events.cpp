@@ -2,7 +2,6 @@
 // Game thread: events, cue graph instances, parameters and interactive-music control.
 #include "engine/EngineImpl.h"
 #include <algorithm>
-#include <cmath>
 #include <new>
 namespace cyphonyr {
 using namespace detail;
@@ -116,7 +115,7 @@ void EngineImpl::updateInstances() noexcept {
                 continue;
             const auto mod = CueState::evaluate(*iv.cue, iv.leaf, ctx);
             v->baseGain = dbToGain(iv.leaf.staticVolumeDb) * mod.gain;
-            v->pitchRatio = std::exp2((iv.leaf.staticPitch + mod.pitchSemitones) / 12.f);
+            v->pitchRatio = cyskalyr::exp2((iv.leaf.staticPitch + mod.pitchSemitones) / 12.f);
             v->lowpassHz = mod.lowpassHz;
             v->sendDb = iv.cue->reverbSendDb + mod.reverbSendDb;
         }
@@ -329,7 +328,7 @@ Status AudioEngine::setInstanceRtpc(InstanceId id, RtpcId rtpc, float value) noe
     i->rtpcs[i->rtpcCount++] = {rtpc, value};
     return Status::ok;
 }
-Status AudioEngine::setInstancePosition(InstanceId id, WorldPos p) noexcept {
+Status AudioEngine::setInstancePosition(InstanceId id, const cyskalyr::DVec3& p) noexcept {
     if (!impl_)
         return Status::not_initialized;
     auto* i = impl_->instanceFor(id);
@@ -351,7 +350,7 @@ Status PlayingInstance::stop(float fadeMs) noexcept {
 Status PlayingInstance::setRtpc(RtpcId r, float v) noexcept {
     return valid() ? engine_->setInstanceRtpc(id_, r, v) : Status::not_found;
 }
-Status PlayingInstance::setWorldPos(WorldPos p) noexcept {
+Status PlayingInstance::setWorldPos(const cyskalyr::DVec3& p) noexcept {
     return valid() ? engine_->setInstancePosition(id_, p) : Status::not_found;
 }
 
@@ -387,7 +386,7 @@ Status AudioEngine::registerMusicSegment(const MusicSegmentDesc& d) {
         seg->stemCount = std::uint32_t(d.stems.size());
         const auto* first = seg->stems[0];
         seg->lengthFrames = d.lengthBeats > 0 ? seg->tempo.frameAtBeat(d.lengthBeats)
-                                              : std::uint64_t(std::llround(double(first->frames) / first->rateRatio));
+                                              : std::uint64_t(cyskalyr::round(double(first->frames) / first->rateRatio));
         if (!seg->lengthFrames)
             return Status::invalid_argument;
         seg->exitFrame = d.exitCueBeat > 0 ? std::min(seg->lengthFrames, seg->tempo.frameAtBeat(d.exitCueBeat))

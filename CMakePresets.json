@@ -29,6 +29,7 @@
         "CMAKE_CXX_FLAGS": "/DWIN32 /D_WINDOWS /EHsc /MP",
         "CYPHONYR_CYDSP_SOURCE_DIR": "${sourceDir}/../../CyDSP",
         "CYPHONYR_CYAUDIOCORE_SOURCE_DIR": "${sourceDir}/../../CyAudioCore",
+        "CMAKE_PREFIX_PATH": "${sourceDir}/build/deps/windows-msvc-release/cyskalyr/prefix;${sourceDir}/build/deps/windows-msvc-release/cysokl/prefix",
         "CYPHONYR_BUILD_TESTS": "ON",
         "CYPHONYR_BUILD_MEASUREMENTS": "ON",
         "CYPHONYR_BUILD_EXAMPLES": "ON"
@@ -46,6 +47,7 @@
       "cacheVariables": {
         "CYPHONYR_CYDSP_SOURCE_DIR": "${sourceDir}/../../CyDSP",
         "CYPHONYR_CYAUDIOCORE_SOURCE_DIR": "${sourceDir}/../../CyAudioCore",
+        "CMAKE_PREFIX_PATH": "${sourceDir}/build/deps/linux-gcc-release/cyskalyr/prefix;${sourceDir}/build/deps/linux-gcc-release/cysokl/prefix",
         "CYPHONYR_BUILD_TESTS": "ON"
       }
     },

@@ -2,14 +2,15 @@
 #include "cyphonyr/voices/Concurrency.h"
 #include "cyphonyr/voices/Virtualizer.h"
 #include <algorithm>
-#include <cmath>
+#include <cyskalyr/core/Math.h>
+#include <cyskalyr/core/Scalar.h>
 #include <new>
 namespace cyphonyr {
 float priorityWeight(std::uint8_t priority) noexcept {
-    return std::exp2((float(priority) - 128.f) / 16.f);
+    return cyskalyr::exp2((float(priority) - 128.f) / 16.f);
 }
 float audibility(const AudibilityInputs& in) noexcept {
-    return std::max(0.f, in.voiceGain * in.busGain * in.distanceGain * in.occlusionGain);
+    return cyskalyr::max(0.f, in.voiceGain * in.busGain * in.distanceGain * in.occlusionGain);
 }
 float audibilityScore(const AudibilityInputs& in) noexcept {
     return audibility(in) * priorityWeight(in.priority);

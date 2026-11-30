@@ -27,16 +27,16 @@ struct Walls final : IAcousticGeometryProvider {
             r[i].blocked = q[i].tag % 3 == 0;
             r[i].transmission = {.4f, .2f, .05f};
             r[i].hasDiffraction = q[i].tag % 6 == 0;
-            r[i].diffraction = {3, 3, .4f, 0};
+            r[i].diffraction = {300, 300, 40, 0};
         }
     }
-    bool queryRoom(const WorldPos&, AcousticRoomInfo& out) override {
-        out = {1, 800, 600, {.15, .25, .35}};
+    bool queryRoom(const DVec3&, AcousticRoomInfo& out) override {
+        out = {1, 8e8, 6e6, {.15, .25, .35}};
         return true;
     }
-    std::uint32_t traceReflections(const WorldPos& s, const WorldPos&, std::span<ReflectionPath> out) override {
+    std::uint32_t traceReflections(const DVec3& s, const DVec3&, std::span<ReflectionPath> out) override {
         for (std::size_t i = 0; i < out.size(); ++i)
-            out[i] = {{s.x + 4.0 * double(i + 1), s.y - 3, s.z}, {.7f, .6f, .5f}};
+            out[i] = {{s.x + 400.0 * double(i + 1), s.y + 300, s.z}, {.7f, .6f, .5f}};
         return std::uint32_t(out.size());
     }
 };
@@ -64,7 +64,7 @@ void run(const Scenario& sc, int blocks) {
     cfg.maxPhysicalVoices = 64;
     cfg.maxVirtualVoices = 4096;
     cfg.spatial.hoaOrder = sc.hoaOrder;
-    cfg.spatial.hoaDistance = 50;
+    cfg.spatial.hoaDistance = 5000;
     cfg.acoustics.reflectionsPerVoice = sc.acoustics ? 2 : 0;
     cfg.acoustics.reflectionVoices = 8;
     if (sc.neural) {
@@ -90,18 +90,19 @@ void run(const Scenario& sc, int blocks) {
     auto spawn = [&](double rmin, double rmax) {
         const double r = rmin + rng.next() * (rmax - rmin), a = rng.next() * 6.283185307179586;
         radii.push_back(r);
-        emitters.push_back(engine.createEmitter({{r * std::cos(a), r * std::sin(a), rng.next() * 4 - 2}, {1, 0, 0}, {}}));
+        emitters.push_back(engine.createEmitter(
+            {.position = {r * std::cos(a), -r * std::sin(a), rng.next() * 400 - 200}, .velocity = {100, 0, 0}}));
         VoiceDesc d;
         d.sound = SoundId{"loop"};
         d.emitter = emitters.back();
         d.reverbSendDb = -9;
-        d.attenuation.maxDistance = 400;
+        d.attenuation.maxDistance = 40000;
         (void)engine.playVoice(d);
     };
     for (int i = 0; i < sc.nearVoices; ++i)
-        spawn(2, 38);
+        spawn(200, 3800);
     for (int i = 0; i < sc.farVoices; ++i)
-        spawn(70, 300);
+        spawn(7000, 30000);
     cydsp::AudioBuffer<float> out;
     (void)out.resize(engine.outputChannels(), 256);
     std::vector<double> us;
@@ -111,9 +112,9 @@ void run(const Scenario& sc, int blocks) {
             const auto idx = std::size_t(rng.next() * double(emitters.size()));
             const auto p = radii[idx];
             const double a = rng.next() * 6.283185307179586;
-            (void)engine.setEmitterPosition(emitters[idx], {p * std::cos(a), p * std::sin(a), 0});
+            (void)engine.setEmitterPosition(emitters[idx], {p * std::cos(a), -p * std::sin(a), 0});
         }
-        (void)engine.setListener(0, {{0, 0, 0}, yawRotation(float(b) * .01f), {}, true});
+        (void)engine.setListener(0, {.orientation = yaw(-float(b) * .01f)});
         engine.update(256.0 / 48000.0);
         const auto t0 = std::chrono::steady_clock::now();
         (void)engine.renderOffline(out, 256);

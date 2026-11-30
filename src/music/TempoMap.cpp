@@ -1,6 +1,6 @@
 // Copyright (c) 2026 MrMybal CyberAlien. SPDX-License-Identifier: MIT
 #include "cyphonyr/music/TempoMap.h"
-#include <cmath>
+#include <cyskalyr/core/Scalar.h>
 #include <new>
 namespace cyphonyr {
 namespace {
@@ -62,13 +62,13 @@ std::uint64_t TempoMap::frameAtBeat(double beat) const noexcept {
     if (segments_.empty() || beat <= 0)
         return 0;
     const auto& s = segments_[segmentAtBeat(beat)];
-    return std::uint64_t(std::llround(s.startFrame + (beat - s.tempo.startBeat) * 60.0 * rate_ / s.tempo.bpm));
+    return std::uint64_t(cyskalyr::round(s.startFrame + (beat - s.tempo.startBeat) * 60.0 * rate_ / s.tempo.bpm));
 }
 std::uint64_t TempoMap::nextBeatFrame(std::uint64_t frame, double grid) const noexcept {
     if (segments_.empty() || !(grid > 0))
         return frame;
     const double b = beatAtFrame(frame);
-    double n = std::ceil(b / grid - eps);
+    double n = cyskalyr::ceil(b / grid - eps);
     std::uint64_t f = frameAtBeat(n * grid);
     while (f < frame) {
         n += 1;
@@ -92,8 +92,8 @@ BarBeat TempoMap::barBeatAt(std::uint64_t frame) const noexcept {
     const auto& s = segments_[segmentAtBeat(b)];
     const double barF = s.startBar + (b - s.tempo.startBeat) / s.tempo.beatsPerBar;
     BarBeat r;
-    r.bar = std::uint64_t(std::floor(barF + eps));
-    r.beat = std::uint32_t(std::floor(b - barStartBeat(r.bar) + eps));
+    r.bar = std::uint64_t(cyskalyr::floor(barF + eps));
+    r.beat = std::uint32_t(cyskalyr::floor(b - barStartBeat(r.bar) + eps));
     return r;
 }
 std::uint64_t TempoMap::nextBarFrame(std::uint64_t frame) const noexcept {

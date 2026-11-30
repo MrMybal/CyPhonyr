@@ -2,9 +2,10 @@
 // Audio-thread side of the engine. Real-time contract: no allocation, no lock, no I/O,
 // no exception. Every container used here was sized by initialize().
 #include "engine/EngineImpl.h"
+#include <cyskalyr/core/FastMath.h>
+#include <cyskalyr/random/Distributions.h>
 #include <algorithm>
 #include <chrono>
-#include <cmath>
 namespace cyphonyr {
 using namespace detail;
 
@@ -119,7 +120,7 @@ void EngineImpl::handle(const Command& c) noexcept {
         v.soundSlot = s.soundSlot;
         v.procedural = s.procedural;
         v.position = s.startPosition;
-        v.noise = 0x9E3779B97F4A7C15ull ^ (std::uint64_t(s.key.index) << 17) ^ s.key.generation;
+        v.noise.reseed(0x9E3779B97F4A7C15ull ^ (std::uint64_t(s.key.index) << 17) ^ s.key.generation);
         v.bus = s.bus;
         v.flags = s.flags;
         v.gain.jump(s.fadeInFrames ? 0.f : s.gain);
@@ -307,12 +308,12 @@ void EngineImpl::advanceVirtual(AudioVoice& v, std::size_t n) noexcept {
         if (v.asset->looping) {
             const double length = v.asset->loopEnd - v.asset->loopStart;
             if (v.position >= v.asset->loopEnd)
-                v.position = v.asset->loopStart + std::fmod(v.position - v.asset->loopStart, length);
+                v.position = v.asset->loopStart + cyskalyr::fmod(v.position - v.asset->loopStart, length);
         } else if (v.position >= double(v.asset->frames)) {
             v.ended = true;
         }
     } else if (v.procedural.kind == ProceduralKind::sine) {
-        v.position = std::fmod(v.position + double(n) * v.procedural.frequencyHz * ratio / config.sampleRate, 1.0);
+        v.position = cyskalyr::fmod(v.position + double(n) * v.procedural.frequencyHz * ratio / config.sampleRate, 1.0);
     }
 }
 
@@ -351,8 +352,11 @@ void EngineImpl::renderPhysical(AudioVoice& v, std::uint32_t, std::size_t n) noe
         case ProceduralKind::sine: {
             const double inc = v.procedural.frequencyHz * v.pitch.value / config.sampleRate;
             double ph = v.position;
+            // fast::sin: audio samples are mixed into this block and forgotten; the phase itself
+            // (v.position, the voice clock) stays exact. The exact sine would cost ~240 us per
+            // 64 voices x 256 frames, 4.5 % of the audio budget.
             for (std::size_t i = 0; i < n; ++i) {
-                z[i] = amp * float(std::sin(6.283185307179586 * ph));
+                z[i] = amp * float(cyskalyr::fast::sin(6.283185307179586 * ph));
                 ph += inc;
                 if (ph >= 1)
                     ph -= 1;
@@ -361,12 +365,8 @@ void EngineImpl::renderPhysical(AudioVoice& v, std::uint32_t, std::size_t n) noe
             break;
         }
         case ProceduralKind::noise:
-            for (std::size_t i = 0; i < n; ++i) {
-                v.noise ^= v.noise << 13;
-                v.noise ^= v.noise >> 7;
-                v.noise ^= v.noise << 17;
-                z[i] = amp * (float(double(v.noise >> 11) * (1.0 / 9007199254740992.0)) * 2.f - 1.f);
-            }
+            for (std::size_t i = 0; i < n; ++i)
+                z[i] = amp * cyskalyr::uniformSigned<float>(v.noise);
             break;
         case ProceduralKind::dc:
             std::fill(z.begin(), z.begin() + std::ptrdiff_t(n), amp);
@@ -397,7 +397,7 @@ void EngineImpl::renderPhysical(AudioVoice& v, std::uint32_t, std::size_t n) noe
     for (std::size_t i = 0; i < n; ++i) {
         float g = v.gain.next() * v.slotGain.next();
         if (v.stopping) {
-            v.stopGain = std::max(0.f, v.stopGain - v.stopStep);
+            v.stopGain = cyskalyr::max(0.f, v.stopGain - v.stopStep);
             g *= v.stopGain;
         }
         ch0[i] *= g;
@@ -409,7 +409,7 @@ void EngineImpl::renderPhysical(AudioVoice& v, std::uint32_t, std::size_t n) noe
     // ---- 3. optional lowpass (occlusion / RTPC) ----
     if (v.lowpassHz > 0 && v.lowpassHz < config.sampleRate * .45) {
         auto& f = sc == 2 ? slot.lowpassStereo : slot.lowpassMono;
-        if (std::fabs(v.lowpassHz - slot.lowpassApplied) > slot.lowpassApplied * .005f) {
+        if (cyskalyr::abs(v.lowpassHz - slot.lowpassApplied) > slot.lowpassApplied * .005f) {
             (void)f.setParameters(v.lowpassHz, .70710678, cydsp::TptFilterMode::lowPass);
             slot.lowpassApplied = v.lowpassHz;
         }
@@ -486,7 +486,7 @@ void EngineImpl::publishTelemetry(cydsp::AudioBlock<float> master, std::size_t n
     t.totalVoices = std::uint32_t(audioDense.size());
     t.virtualVoices = t.totalVoices - std::min(t.totalVoices, physical);
     for (std::size_t ch = 0; ch < 2 && ch < channels; ++ch) {
-        t.masterTruePeakDbtp[ch] = float(std::max(-160.0, truePeak.truePeakDbtp(ch)));
+        t.masterTruePeakDbtp[ch] = float(cyskalyr::max(-160.0, truePeak.truePeakDbtp(ch)));
         const double rms = level.levels(ch).rms;
         t.masterRmsDb[ch] = gainToDb(float(rms));
     }
@@ -541,14 +541,14 @@ Status EngineImpl::renderBlock(cydsp::AudioBlock<float> out, std::size_t offset,
     if (toneGain != 0 || toneTarget != 0) {
         auto scratch = toneScratch.block(n);
         (void)tone.process(scratch);
-        const float step = 1.f / float(std::max(1.0, config.sampleRate * .005));
+        const float step = 1.f / float(cyskalyr::max(1.0, config.sampleRate * .005));
         auto src = scratch.channel(0);
         auto master = mixer.input(mixer.root());
         for (std::size_t i = 0; i < n; ++i) {
             if (toneGain < toneTarget)
-                toneGain = std::min(toneTarget, toneGain + step);
+                toneGain = cyskalyr::min(toneTarget, toneGain + step);
             else if (toneGain > toneTarget)
-                toneGain = std::max(toneTarget, toneGain - step);
+                toneGain = cyskalyr::max(toneTarget, toneGain - step);
             const float x = src[i] * toneGain;
             for (std::size_t ch = 0; ch < channels; ++ch)
                 master.channel(ch)[i] += x;

@@ -19,6 +19,10 @@ int main() {
     bank.events.push_back(ev);
     if (engine.loadBank(bank) != cyphonyr::Status::ok || !engine.postEvent(cyphonyr::EventId{"Play_Tone"}).isPlaying())
         return 2;
+    // CySkalyr types are CyPhonyr's own (Cyngine frame, cm): no conversion at the boundary.
+    const auto emitter = engine.createEmitter({.position = cyskalyr::DVec3{300, -100, 0}});
+    if (!emitter.valid() || engine.setEmitterPosition(emitter, {400, -100, 0}) != cyphonyr::Status::ok)
+        return 6;
     cydsp::AudioBuffer<float> out;
     if (out.resize(2, 48000) != cydsp::Status::ok)
         return 3;

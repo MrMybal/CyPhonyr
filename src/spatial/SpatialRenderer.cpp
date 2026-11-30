@@ -1,36 +1,37 @@
 // Copyright (c) 2026 MrMybal CyberAlien. SPDX-License-Identifier: MIT
 #include "spatial/SpatialRenderer.h"
+#include "core/DspFrame.h"
 #include <algorithm>
 #include <chrono>
-#include <cmath>
 #include <new>
 namespace cyphonyr {
+namespace detail {
 namespace {
-constexpr float d2r = 0.017453292519943295f;
-Vec3f horizontal(float degrees) noexcept {
-    return {std::cos(degrees * d2r), std::sin(degrees * d2r), 0};
+// Loudspeaker on the horizontal plane; positive azimuths are on the LEFT (-Y in Cyngine's
+// frame), as in ITU-R BS.775. sinCosDegrees is exact at the cardinal angles (90 degrees: x = 0).
+Vec3 horizontal(float degrees) noexcept {
+    const auto sc = cyskalyr::sinCosDegrees(degrees);
+    return {sc.cos, -sc.sin, 0};
 }
 struct Layouts {
-    std::array<Vec3f, 2> stereo;
-    std::array<Vec3f, 4> quad;
-    std::array<Vec3f, 6> s51;
-    std::array<Vec3f, 8> s71;
-    Layouts() {
-        stereo = {horizontal(30), horizontal(-30)};
-        quad = {horizontal(45), horizontal(-45), horizontal(135), horizontal(-135)};
-        s51 = {horizontal(30), horizontal(-30), horizontal(0), Vec3f{}, horizontal(110), horizontal(-110)};
-        s71 = {horizontal(30), horizontal(-30), horizontal(0), Vec3f{}, horizontal(90), horizontal(-90),
-               horizontal(150), horizontal(-150)};
-    }
+    std::array<Vec3, 2> stereo{horizontal(30), horizontal(-30)};
+    std::array<Vec3, 4> quad{horizontal(45), horizontal(-45), horizontal(135), horizontal(-135)};
+    std::array<Vec3, 6> s51{horizontal(30), horizontal(-30), horizontal(0), Vec3{}, horizontal(110), horizontal(-110)};
+    std::array<Vec3, 8> s71{horizontal(30), horizontal(-30), horizontal(0), Vec3{}, horizontal(90), horizontal(-90),
+                            horizontal(150), horizontal(-150)};
 };
 const Layouts& layouts() {
     static const Layouts l;
     return l;
 }
+bool sameDirection(const Vec3& a, const Vec3& b, float cosine = 0.99999f) noexcept {
+    return cyskalyr::dot(a, b) > cosine && cyskalyr::length(a) > .5f; // default ~0.26 degree
+}
 } // namespace
+} // namespace detail
 
-std::span<const Vec3f> speakerLayout(OutputMode m) noexcept {
-    const auto& l = layouts();
+std::span<const cyskalyr::Vec3> speakerLayout(OutputMode m) noexcept {
+    const auto& l = detail::layouts();
     switch (m) {
     case OutputMode::binaural:
     case OutputMode::stereo:
@@ -46,18 +47,6 @@ std::span<const Vec3f> speakerLayout(OutputMode m) noexcept {
 }
 
 namespace detail {
-namespace {
-cydsp::Vec3 toDsp(Vec3f v) noexcept {
-    return {double(v.x), double(v.y), double(v.z)};
-}
-Vec3f unit(Vec3f v) noexcept {
-    const float l = length(v);
-    return l > 1e-6f ? v * (1.f / l) : Vec3f{1, 0, 0};
-}
-bool sameDirection(Vec3f a, Vec3f b, float cosine = 0.99999f) noexcept {
-    return dot(a, b) > cosine && length(a) > .5f; // default ~0.26 degree
-}
-} // namespace
 
 SpatialRenderer::~SpatialRenderer() {
     if (neuralRunning_.exchange(false) && neuralThread_.joinable())
@@ -75,7 +64,7 @@ void SpatialRenderer::neuralWorker() {
             continue;
         }
         cydsp::NeuralHrtfParameters params;
-        if (neuralModel_.predict(toDsp(rq.direction), params) != cydsp::Status::ok)
+        if (neuralModel_.predict(directionToDsp(rq.direction), params) != cydsp::Status::ok)
             continue;
         result.slot = rq.slot;
         result.token = rq.token;
@@ -96,7 +85,7 @@ Status SpatialRenderer::prepare(const SpatializerConfig& cfg, OutputMode mode, d
     block_ = block;
     transitionFrames_ = std::max<std::uint32_t>(1, std::uint32_t(cfg.directionTransitionMs * 1e-3 * rate + .5));
     maxPaths_ = std::min<std::size_t>(acoustics.reflectionsPerVoice, maxReflectionsPerVoice);
-    neuralCos_ = std::cos(std::clamp(cfg.neuralUpdateDegrees, 0.f, 45.f) * 0.017453292519943295f);
+    neuralCos_ = cyskalyr::sinCosDegrees(cyskalyr::clamp(cfg.neuralUpdateDegrees, 0.f, 45.f)).cos;
     const cydsp::ProcessSpec mono{rate, block, 1};
     try {
         if (mode == OutputMode::binaural) {
@@ -106,7 +95,7 @@ Status SpatialRenderer::prepare(const SpatializerConfig& cfg, OutputMode mode, d
             cydsp::AnalyticHrirOptions opt;
             opt.sampleRate = rate;
             opt.taps = std::max<std::size_t>(16, cfg.hrirTaps);
-            opt.soundSpeed = cfg.speedOfSound;
+            opt.soundSpeed = metresForDsp(cfg.speedOfSound); // cm/s -> m/s
             cydsp::HrirBank<float> bank;
             if (auto s = cydsp::analyticHrirs(opt, dirs, bank); s != cydsp::Status::ok)
                 return fromDsp(s);
@@ -120,7 +109,7 @@ Status SpatialRenderer::prepare(const SpatializerConfig& cfg, OutputMode mode, d
             if (!cfg.neuralModel.empty()) {
                 if (auto s = neuralModel_.load(cfg.neuralModel); s != cydsp::Status::ok)
                     return fromDsp(s);
-                if (std::fabs(neuralModel_.info().sampleRate - rate) > .5)
+                if (cyskalyr::abs(neuralModel_.info().sampleRate - rate) > .5)
                     return Status::unsupported; // the model rate must match the engine rate
                 hasNeural_ = true;
                 neuralAsync_ = cfg.neuralDesignThread;
@@ -157,8 +146,8 @@ Status SpatialRenderer::prepare(const SpatializerConfig& cfg, OutputMode mode, d
             std::vector<cydsp::Vec3> speakers;
             speakerChannel_.clear();
             for (std::size_t ch = 0; ch < layout.size(); ++ch)
-                if (length(layout[ch]) > .5f) {
-                    speakers.push_back(toDsp(layout[ch]));
+                if (cyskalyr::length(layout[ch]) > .5f) {
+                    speakers.push_back(directionToDsp(layout[ch]));
                     speakerChannel_.push_back(int(ch));
                 }
             if (auto s = vbap_.prepare(speakers, false, true); s != cydsp::Status::ok)
@@ -185,7 +174,7 @@ Status SpatialRenderer::prepare(const SpatializerConfig& cfg, OutputMode mode, d
             if (maxPaths_) {
                 if (auto r = fromDsp(s->pathOut.resize(maxPaths_, block)); r != Status::ok)
                     return r;
-                if (auto r = fromDsp(s->paths.prepare(mono, maxPaths_, std::max(.01f, acoustics.maxReflectionDelaySeconds)));
+                if (auto r = fromDsp(s->paths.prepare(mono, maxPaths_, cyskalyr::max(.01f, acoustics.maxReflectionDelaySeconds)));
                     r != Status::ok)
                     return r;
             }
@@ -204,7 +193,7 @@ Status SpatialRenderer::prepare(const SpatializerConfig& cfg, OutputMode mode, d
     return Status::ok;
 }
 
-void SpatialRenderer::serviceNeural(std::uint32_t slot, SpatialSlot& s, const Vec3f& dir) noexcept {
+void SpatialRenderer::serviceNeural(std::uint32_t slot, SpatialSlot& s, const Vec3& dir) noexcept {
     if (s.hasPendingDesign) {
         const auto st = s.neural.setDesign(s.pendingDesign, s.neuralReady ? transitionFrames_ : 0);
         if (st == cydsp::Status::ok) {
@@ -291,23 +280,23 @@ void SpatialRenderer::finishBlock(MixerGraph& mixer) noexcept {
     }
 }
 
-void SpatialRenderer::panGains(const Vec3f& dir, std::array<float, maxOutputChannels>& out) const noexcept {
+void SpatialRenderer::panGains(const Vec3& dir, std::array<float, maxOutputChannels>& out) const noexcept {
     out.fill(0);
     if (hasVbap_) {
         std::array<double, maxOutputChannels> g{};
-        if (vbap_.gains(toDsp(dir), std::span<double>(g.data(), speakerChannel_.size())) == cydsp::Status::ok) {
+        if (vbap_.gains(directionToDsp(dir), std::span<double>(g.data(), speakerChannel_.size())) == cydsp::Status::ok) {
             for (std::size_t k = 0; k < speakerChannel_.size(); ++k)
                 out[std::size_t(speakerChannel_[k])] = float(g[k]);
             return;
         }
     }
-    const float p = std::clamp(dir.y, -1.f, 1.f); // +Y = left
-    out[0] = std::sqrt(.5f * (1 + p));
-    out[1] = std::sqrt(.5f * (1 - p));
+    const float p = cyskalyr::clamp(-dir.y, -1.f, 1.f); // +1 = fully left (-Y)
+    out[0] = cyskalyr::sqrt(.5f * (1 + p));
+    out[1] = cyskalyr::sqrt(.5f * (1 - p));
 }
 
 void SpatialRenderer::accumulate(SpatialSlot& s, SpatialMode mode, const float* mono, std::size_t n, float g0,
-                                 float g1, int bus, MixerGraph& mixer, const Vec3f& dir) noexcept {
+                                 float g1, int bus, MixerGraph& mixer, const Vec3& dir) noexcept {
     auto in = mixer.input(bus);
     const float dg = (g1 - g0) / float(n);
     switch (mode) {
@@ -320,7 +309,8 @@ void SpatialRenderer::accumulate(SpatialSlot& s, SpatialMode mode, const float* 
             // designs arrive from the worker (serviceNeural)
         } else if (s.fresh || !sameDirection(dir, s.lastDir, neural ? neuralCos_ : 0.99999f) || s.mode != mode) {
             const auto frames = s.fresh ? 0u : transitionFrames_;
-            const auto st = neural ? s.neural.setDirection(toDsp(dir), frames) : s.hrir.setDirection(toDsp(dir), frames);
+            const auto st = neural ? s.neural.setDirection(directionToDsp(dir), frames)
+                                   : s.hrir.setDirection(directionToDsp(dir), frames);
             if (st == cydsp::Status::ok)
                 s.lastDir = dir;
         }
@@ -343,7 +333,7 @@ void SpatialRenderer::accumulate(SpatialSlot& s, SpatialMode mode, const float* 
         if (index < 0)
             break;
         std::array<double, maxHoaChannels> c{};
-        if (cydsp::ambisonicCoefficients(hoaOrder_, toDsp(dir), std::span<double>(c.data(), hoaChannels_)) !=
+        if (cydsp::ambisonicCoefficients(hoaOrder_, directionToDsp(dir), std::span<double>(c.data(), hoaChannels_)) !=
             cydsp::Status::ok)
             break;
         if (s.fresh || s.mode != SpatialMode::hoa)
@@ -387,7 +377,7 @@ void SpatialRenderer::render(std::uint32_t slot, const SpatialTarget& t, const f
     if (slot >= slots_.size())
         return;
     auto& s = *slots_[slot];
-    const Vec3f dir = unit(t.local);
+    const Vec3 dir = directionOf(t.local);
     // ---- early reflections (from the undiffracted source, image-source directions) ----
     if (maxPaths_) {
         const auto count = std::min<std::uint32_t>(t.reflections, std::uint32_t(maxPaths_));
@@ -395,7 +385,7 @@ void SpatialRenderer::render(std::uint32_t slot, const SpatialTarget& t, const f
             std::array<cydsp::AcousticPath, maxReflectionsPerVoice> paths{};
             for (std::uint32_t k = 0; k < count; ++k) {
                 paths[k].id = k + 1;
-                paths[k].arrivalDirection = toDsp(unit(t.reflectionDir[k]));
+                paths[k].arrivalDirection = directionToDsp(directionOf(t.reflectionDir[k]));
                 paths[k].delaySeconds = t.reflectionDelay[k];
                 paths[k].bandGains = {t.reflectionGains[k][0], t.reflectionGains[k][1], t.reflectionGains[k][2]};
             }
@@ -410,9 +400,7 @@ void SpatialRenderer::render(std::uint32_t slot, const SpatialTarget& t, const f
                 for (std::size_t k = 0; k < maxPaths_; ++k) {
                     const auto p = s.paths.path(k);
                     std::array<float, maxOutputChannels> g{};
-                    panGains(unit(Vec3f{float(p.arrivalDirection.x), float(p.arrivalDirection.y),
-                                        float(p.arrivalDirection.z)}),
-                             g);
+                    panGains(directionOf(directionFromDsp(p.arrivalDirection)), g);
                     const auto x = out.channel(k);
                     for (std::size_t ch = 0; ch < channels_; ++ch) {
                         if (g[ch] == 0)
@@ -431,10 +419,10 @@ void SpatialRenderer::render(std::uint32_t slot, const SpatialTarget& t, const f
     if (t.diffraction || s.diffractionMix > 0) {
         if (t.diffraction) {
             cydsp::DiffractionPath p;
-            p.sourceToEdgeMetres = std::max(1e-3f, t.edge.sourceToEdge);
-            p.edgeToListenerMetres = std::max(1e-3f, t.edge.edgeToListener);
-            p.edgeOffsetMetres = t.edge.edgeOffset;
-            p.openingWidthMetres = std::max(0.f, t.edge.openingWidth);
+            p.sourceToEdgeMetres = metresForDsp(cyskalyr::max(.1f, t.edge.sourceToEdge)); // >= 1 mm
+            p.edgeToListenerMetres = metresForDsp(cyskalyr::max(.1f, t.edge.edgeToListener));
+            p.edgeOffsetMetres = metresForDsp(t.edge.edgeOffset);
+            p.openingWidthMetres = metresForDsp(cyskalyr::max(0.f, t.edge.openingWidth));
             (void)s.diffraction.setPath(p, s.diffractionMix > 0 ? n : 0);
         }
         auto w = s.work.block(n);

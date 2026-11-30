@@ -4,6 +4,7 @@
 // stingers. Real-time safe: everything is preallocated in prepare().
 #include "music/MusicPlayer.h"
 #include "engine/SoundAsset.h"
+#include <cyskalyr/core/Scalar.h>
 #include <algorithm>
 #include <new>
 namespace cyphonyr::detail {
@@ -291,7 +292,7 @@ void MusicPlayer::renderStingers(std::uint64_t clock, std::size_t n, MixerGraph&
         const std::size_t offset = s.start > clock ? std::size_t(s.start - clock) : 0;
         const std::size_t count = n - offset;
         const double remaining = double(s.asset->frames) - s.position;
-        const std::size_t frames = std::size_t(std::min<double>(double(count), std::ceil(remaining / s.asset->rateRatio)));
+        const std::size_t frames = std::size_t(cyskalyr::min(double(count), cyskalyr::ceil(remaining / s.asset->rateRatio)));
         for (std::size_t i = 0; i < frames; ++i)
             stemGain_[i] = s.gain;
         if (frames)

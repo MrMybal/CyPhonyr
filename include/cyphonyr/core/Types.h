@@ -1,82 +1,17 @@
 // Copyright (c) 2026 MrMybal CyberAlien. SPDX-License-Identifier: MIT
 #pragma once
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
+#include <cyskalyr/core/Math.h>
+#include <cyskalyr/linear/Quat.h>
+#include <cyskalyr/linear/Vec3.h>
 #include <type_traits>
 namespace cyphonyr {
-// Coordinate convention (shared with CyDSP): right-handed metres, +X forward, +Y left, +Z up.
-// Orientation quaternions map listener/emitter-local vectors into world space.
-
-// Single-precision vector: only ever used for quantities RELATIVE to a listener (or for
-// velocities), so magnitude stays small and float precision is sufficient.
-struct Vec3f {
-    float x = 0, y = 0, z = 0;
-};
-[[nodiscard]] constexpr Vec3f operator+(Vec3f a, Vec3f b) noexcept {
-    return {a.x + b.x, a.y + b.y, a.z + b.z};
-}
-[[nodiscard]] constexpr Vec3f operator-(Vec3f a, Vec3f b) noexcept {
-    return {a.x - b.x, a.y - b.y, a.z - b.z};
-}
-[[nodiscard]] constexpr Vec3f operator*(Vec3f a, float s) noexcept {
-    return {a.x * s, a.y * s, a.z * s};
-}
-[[nodiscard]] constexpr float dot(Vec3f a, Vec3f b) noexcept {
-    return a.x * b.x + a.y * b.y + a.z * b.z;
-}
-[[nodiscard]] inline float length(Vec3f a) noexcept {
-    return std::sqrt(dot(a, a));
-}
-
-// Large-World-Coordinates position: double precision, absolute world space.
-struct WorldPos {
-    double x = 0, y = 0, z = 0;
-};
-[[nodiscard]] constexpr WorldPos operator+(WorldPos a, WorldPos b) noexcept {
-    return {a.x + b.x, a.y + b.y, a.z + b.z};
-}
-[[nodiscard]] constexpr WorldPos operator-(WorldPos a, WorldPos b) noexcept {
-    return {a.x - b.x, a.y - b.y, a.z - b.z};
-}
-[[nodiscard]] constexpr WorldPos operator*(WorldPos a, double s) noexcept {
-    return {a.x * s, a.y * s, a.z * s};
-}
-[[nodiscard]] inline double distance(WorldPos a, WorldPos b) noexcept {
-    const auto d = a - b;
-    return std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
-}
-// LWC rule: the subtraction happens in double, only the (small) result is narrowed to float.
-[[nodiscard]] constexpr Vec3f toRelative(WorldPos position, WorldPos origin) noexcept {
-    return {static_cast<float>(position.x - origin.x), static_cast<float>(position.y - origin.y),
-            static_cast<float>(position.z - origin.z)};
-}
-
-struct Quatf {
-    float w = 1, x = 0, y = 0, z = 0;
-};
-[[nodiscard]] constexpr Quatf conjugate(Quatf q) noexcept {
-    return {q.w, -q.x, -q.y, -q.z};
-}
-// Rotates v by the unit quaternion q (q * v * q^-1).
-[[nodiscard]] constexpr Vec3f rotate(Quatf q, Vec3f v) noexcept {
-    const Vec3f u{q.x, q.y, q.z};
-    const Vec3f t{2 * (u.y * v.z - u.z * v.y), 2 * (u.z * v.x - u.x * v.z),
-                  2 * (u.x * v.y - u.y * v.x)};
-    const Vec3f c{u.y * t.z - u.z * t.y, u.z * t.x - u.x * t.z, u.x * t.y - u.y * t.x};
-    return {v.x + q.w * t.x + c.x, v.y + q.w * t.y + c.y, v.z + q.w * t.z + c.z};
-}
-[[nodiscard]] inline Quatf normalize(Quatf q) noexcept {
-    const float n = std::sqrt(q.w * q.w + q.x * q.x + q.y * q.y + q.z * q.z);
-    if (!(n > 0))
-        return {};
-    return {q.w / n, q.x / n, q.y / n, q.z / n};
-}
-// Rotation of `radians` about +Z (yaw, counter-clockwise seen from above).
-[[nodiscard]] inline Quatf yawRotation(float radians) noexcept {
-    return {std::cos(radians * .5f), 0, 0, std::sin(radians * .5f)};
-}
+// Coordinates: Cyngine's frame and units (CySkalyr), the same as every Cyngine library and as
+// Unreal Engine: +X forward, +Y right, +Z up, left-handed, 1 unit = 1 cm. Positions in the
+// world are cyskalyr::DVec3 (f64, Large World Coordinates); velocities and directions are
+// cyskalyr::Vec3 (f32); orientations are cyskalyr::Quat (x, y, z, w), mapping local axes to
+// world axes. A positive yaw (rotation about +Z) turns to the right.
 
 // Generational handle: index into a fixed pool + generation counter (ABA-safe reuse).
 template <class Tag> struct Handle {
@@ -101,11 +36,12 @@ using EmitterHandle = Handle<EmitterTag>;
 using PlayingId = Handle<PlayingTag>;
 static_assert(std::is_trivially_copyable_v<EmitterHandle> && sizeof(EmitterHandle) == 8);
 
+// Exact (cyskalyr::pow / log10): the same bits on every platform, gains drive virtualisation.
 [[nodiscard]] inline float dbToGain(float db) noexcept {
-    return db <= -144.f ? 0.f : std::pow(10.f, db * .05f);
+    return db <= -144.f ? 0.f : cyskalyr::pow(10.f, db * .05f);
 }
 [[nodiscard]] inline float gainToDb(float gain) noexcept {
-    return gain <= 1e-8f ? -160.f : 20.f * std::log10(gain);
+    return gain <= 1e-8f ? -160.f : 20.f * cyskalyr::log10(gain);
 }
 
 inline constexpr std::size_t maxOutputChannels = 16;

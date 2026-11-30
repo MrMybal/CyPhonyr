@@ -1,8 +1,9 @@
 // Copyright (c) 2026 MrMybal CyberAlien. SPDX-License-Identifier: MIT
 #include "cyphonyr/events/CueNodes.h"
 #include "cyphonyr/events/EventRegistry.h"
+#include <cyskalyr/core/Math.h>
+#include <cyskalyr/random/Distributions.h>
 #include <algorithm>
-#include <cmath>
 #include <new>
 namespace cyphonyr {
 namespace {
@@ -140,20 +141,17 @@ Status CueState::prepare(const CueDesc& d, std::uint64_t seed) {
     } catch (const std::bad_alloc&) {
         return Status::out_of_memory;
     }
-    rng_ = (seed ^ d.id.value) | 1;
+    rng_.reseed(seed ^ d.id.value);
     return Status::ok;
 }
 
 float CueState::uniform() noexcept {
-    rng_ ^= rng_ << 13;
-    rng_ ^= rng_ >> 7;
-    rng_ ^= rng_ << 17;
-    return float(double(rng_ >> 11) * (1.0 / 9007199254740992.0));
+    return cyskalyr::uniform01<float>(rng_);
 }
 
 Status CueState::resolve(const CueDesc& d, const CueContext& ctx, std::vector<ResolvedLeaf>& out) {
     if (nodes_.size() != d.nodes.size())
-        if (auto s = prepare(d, rng_); s != Status::ok)
+        if (auto s = prepare(d, rng_.nextU64()); s != Status::ok)
             return s;
     return walk(d, ctx, d.root, ResolvedLeaf{}, out, 0);
 }
@@ -239,9 +237,9 @@ float CueState::blendWeight(const BlendRange& r, float x) noexcept {
     if (x < r.start || x > r.end)
         return 0;
     if (x < r.fullStart)
-        return std::sin(halfPi * (x - r.start) / (r.fullStart - r.start));
+        return cyskalyr::sin(halfPi * (x - r.start) / (r.fullStart - r.start));
     if (x > r.fullEnd)
-        return std::sin(halfPi * (r.end - x) / (r.end - r.fullEnd));
+        return cyskalyr::sin(halfPi * (r.end - x) / (r.end - r.fullEnd));
     return 1;
 }
 
@@ -261,7 +259,7 @@ LeafModulation CueState::evaluate(const CueDesc& d, const ResolvedLeaf& leaf, co
                 break;
             case CueTarget::lowpassHz:
                 if (y > 0)
-                    m.lowpassHz = m.lowpassHz > 0 ? std::min(m.lowpassHz, y) : y;
+                    m.lowpassHz = m.lowpassHz > 0 ? cyskalyr::min(m.lowpassHz, y) : y;
                 break;
             case CueTarget::reverbSendDb:
                 m.reverbSendDb += y;

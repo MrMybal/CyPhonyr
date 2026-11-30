@@ -28,7 +28,7 @@ class PlayingInstance {
     // Instance-scoped RTPC: overrides emitter and global values for this instance only.
     Status setRtpc(RtpcId, float value) noexcept;
     // Moves the instance's emitter (no-op for 2D instances).
-    Status setWorldPos(WorldPos) noexcept;
+    Status setWorldPos(const cyskalyr::DVec3& position) noexcept; // cm
 
   private:
     AudioEngine* engine_ = nullptr;

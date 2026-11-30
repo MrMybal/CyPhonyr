@@ -2,7 +2,8 @@
 #include "mixer/MixerGraph.h"
 #include "cyphonyr/core/Types.h"
 #include <algorithm>
-#include <cmath>
+#include <cyskalyr/core/Math.h>
+#include <cyskalyr/core/Scalar.h>
 #include <new>
 namespace cyphonyr {
 MixerDesc MixerDesc::defaults() {
@@ -70,7 +71,7 @@ Status MixerDesc::validate() const {
 }
 
 float duckingGainDb(const DuckingRule& r, float envelopeDb) noexcept {
-    const float t = std::clamp((envelopeDb - r.thresholdDb) / r.rangeDb, 0.f, 1.f);
+    const float t = cyskalyr::clamp((envelopeDb - r.thresholdDb) / r.rangeDb, 0.f, 1.f);
     return -r.depthDb * t;
 }
 
@@ -93,7 +94,7 @@ cydsp::Status BusRuntime::process(void* context, std::span<const cydsp::AudioBlo
     }
     if (b.lowpassEnabled) {
         const double nyquistSafe = b.owner->sampleRate() * .45;
-        const double cutoff = b.lowpassHz > 0 ? std::min<double>(b.lowpassHz, nyquistSafe) : nyquistSafe;
+        const double cutoff = b.lowpassHz > 0 ? cyskalyr::min(double(b.lowpassHz), nyquistSafe) : nyquistSafe;
         if (cutoff != b.lowpassApplied) {
             (void)b.lowpass.setParameters(cutoff, 0.70710678, cydsp::TptFilterMode::lowPass);
             b.lowpassApplied = float(cutoff);
@@ -108,12 +109,12 @@ cydsp::Status BusRuntime::process(void* context, std::span<const cydsp::AudioBlo
             return s;
         float level = 0;
         for (std::size_t ch = 0; ch < env.channels(); ++ch)
-            level = std::max(level, env.channel(ch)[n - 1]);
+            level = cyskalyr::max(level, env.channel(ch)[n - 1]);
         // Fast peak detection decides the target; the gain itself is smoothed in dB with the
         // rule's attack (deeper) / release (shallower) time constants.
         const float target = duckingGainDb(rule, gainToDb(level));
         const float ms = target < b.duckDb ? rule.attackMs : rule.releaseMs;
-        const float k = 1.f - std::exp(-float(n) * 1000.f / (ms * float(b.owner->sampleRate())));
+        const float k = 1.f - cyskalyr::exp(-float(n) * 1000.f / (ms * float(b.owner->sampleRate())));
         b.duckDb += (target - b.duckDb) * k;
     }
     const float targetGain = dbToGain(b.volumeDb + b.snapshotDb + b.duckDb);
@@ -261,7 +262,7 @@ void MixerGraph::setVolume(int bus, float db, std::uint32_t rampFrames) noexcept
     if (bus < 0 || std::size_t(bus) >= buses_.size())
         return;
     auto& b = *buses_[std::size_t(bus)];
-    b.volumeTargetDb = std::max(db, -144.f);
+    b.volumeTargetDb = cyskalyr::max(db, -144.f);
     if (rampFrames == 0) {
         b.volumeDb = b.volumeTargetDb;
         b.volumeRemaining = 0;
@@ -344,9 +345,9 @@ void MixerGraph::advanceSnapshots(std::size_t frames) noexcept {
         auto& a = active_[i];
         const float move = a.step * float(frames);
         if (a.weight < a.target)
-            a.weight = std::min(a.target, a.weight + move);
+            a.weight = cyskalyr::min(a.target, a.weight + move);
         else if (a.weight > a.target)
-            a.weight = std::max(a.target, a.weight - move);
+            a.weight = cyskalyr::max(a.target, a.weight - move);
         if (a.target == 0 && a.weight <= 0) {
             if (retiring_[a.slot]) {
                 retiring_[a.slot] = 0;
@@ -359,7 +360,7 @@ void MixerGraph::advanceSnapshots(std::size_t frames) noexcept {
         }
         ++i;
     }
-    const float logOpen = std::log(float(sampleRate_ * .45));
+    const float logOpen = cyskalyr::log(float(sampleRate_ * .45));
     for (std::size_t bi = 0; bi < buses_.size(); ++bi) {
         auto& b = *buses_[bi];
         float db = 0, logCut = logOpen;
@@ -368,12 +369,12 @@ void MixerGraph::advanceSnapshots(std::size_t frames) noexcept {
             const float w = active_[i].weight;
             db += w * s->volumeDb[bi];
             if (s->lowpassHz[bi] > 0) {
-                const float lc = logOpen + w * (std::log(s->lowpassHz[bi]) - logOpen);
-                logCut = std::min(logCut, lc);
+                const float lc = logOpen + w * (cyskalyr::log(s->lowpassHz[bi]) - logOpen);
+                logCut = cyskalyr::min(logCut, lc);
             }
         }
         b.snapshotDb = db;
-        b.lowpassHz = std::exp(logCut);
+        b.lowpassHz = cyskalyr::exp(logCut);
         if (b.volumeRemaining) {
             const auto steps = std::min<std::uint32_t>(b.volumeRemaining, std::uint32_t(frames));
             b.volumeDb += b.volumeStepDb * float(steps);

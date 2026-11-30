@@ -36,15 +36,15 @@ CY_TEST(twoThousandEmittersThirtyTwoVoices) {
     std::vector<EmitterHandle> emitters;
     std::vector<PlayingId> ids;
     std::vector<double> dist;
-    std::vector<WorldPos> pos;
+    std::vector<DVec3> pos;
     for (int i = 0; i < 2000; ++i) {
-        const double r = 2 + rng.next() * 800, a = rng.next() * 6.283185307179586;
-        const WorldPos p{r * std::cos(a), r * std::sin(a), 0};
-        auto e = engine.createEmitter({p, {}, {}});
+        const double r = 200 + rng.next() * 80000, a = rng.next() * 6.283185307179586; // cm
+        const DVec3 p{r * std::cos(a), -r * std::sin(a), 0};
+        auto e = engine.createEmitter({.position = p});
         CY_CHECK(e.valid());
         VoiceDesc d = sine(220 + float(i % 50) * 7, .05f);
         d.emitter = e;
-        d.attenuation.maxDistance = 2000;
+        d.attenuation.maxDistance = 200000;
         Status s;
         ids.push_back(engine.playVoice(d, &s));
         CY_CHECK(s == Status::ok);
@@ -74,13 +74,13 @@ CY_TEST(twoThousandEmittersThirtyTwoVoices) {
     CY_CHECK(nearestPhysical == 32);
     CY_CHECK(physicalCount == 32);
     // Teleport the listener 1 km away: the physical set follows, never above budget.
-    CY_CHECK_OK(engine.setListener(0, {{1000, 0, 0}, {}, {}, true}));
+    CY_CHECK_OK(engine.setListener(0, {.position = {100000, 0, 0}}));
     session.runUntil(2.0, [&](std::size_t) { maxPhysical = std::max(maxPhysical, engine.telemetry().physicalVoices); });
     CY_CHECK(maxPhysical <= 32);
     CY_CHECK(engine.telemetry().physicalVoices == 32);
     std::vector<double> dist2(pos.size());
     for (std::size_t i = 0; i < pos.size(); ++i)
-        dist2[i] = distance(pos[i], WorldPos{1000, 0, 0});
+        dist2[i] = cyskalyr::distance(pos[i], DVec3{100000, 0, 0});
     std::sort(order.begin(), order.end(), [&](auto a, auto b) { return dist2[a] < dist2[b]; });
     int nearest2 = 0;
     for (std::size_t k = 0; k < 32; ++k)
@@ -349,8 +349,8 @@ CY_TEST(renderingIsBitExactAcrossRuns) {
         (void)engine.initialize(smallConfig(16));
         Lcg rng{7};
         for (int i = 0; i < 300; ++i) {
-            const WorldPos p{(rng.next() - .5) * 200, (rng.next() - .5) * 200, 0};
-            auto e = engine.createEmitter({p, {}, {}});
+            const DVec3 p{(rng.next() - .5) * 20000, -(rng.next() - .5) * 20000, 0};
+            auto e = engine.createEmitter({.position = p});
             VoiceDesc d = sine(100 + float(i), .02f);
             d.emitter = e;
             (void)engine.playVoice(d);

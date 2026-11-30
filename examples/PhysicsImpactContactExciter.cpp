@@ -14,12 +14,12 @@ int main() {
         return 1;
     (void)engine.registerPhysicsMaterial({MaterialId{"Steel"}, 520, .9f, 1.3f, ModalSurfaceKind::plate, .2f, 4e4f});
     (void)engine.registerPhysicsMaterial({MaterialId{"Wood"}, 180, .25f, 1.6f, ModalSurfaceKind::plate, .5f, 8e3f, .6f, .5f});
-    // A thud cue whose level follows the impulse (0..4 N.s -> -24..0 dB).
+    // A thud cue whose level follows the impulse (0..400 kg.cm/s, i.e. 0..4 N.s -> -24..0 dB).
     EventRegistry reg;
     CueBuilder thud(CueId{"Thud"});
     const auto n = thud.procedural({ProceduralKind::noise, 0, .2f});
-    thud.node(n).bindings.push_back({physicsImpulseRtpc, CueTarget::volumeDb, {CurveShape::linear, {{0, -24}, {4, 0}}}});
-    thud.node(n).bindings.push_back({physicsImpulseRtpc, CueTarget::lowpassHz, {CurveShape::linear, {{0, 300}, {4, 2500}}}});
+    thud.node(n).bindings.push_back({physicsImpulseRtpc, CueTarget::volumeDb, {CurveShape::linear, {{0, -24}, {400, 0}}}});
+    thud.node(n).bindings.push_back({physicsImpulseRtpc, CueTarget::lowpassHz, {CurveShape::linear, {{0, 300}, {400, 2500}}}});
     thud.root(n);
     thud.desc().fadeInMs = 1;
     (void)reg.addCue(thud.build());
@@ -41,9 +41,9 @@ int main() {
         if (frame % 50 == 0) { // a steel bolt bouncing, losing energy
             ContactImpactEvent hit;
             hit.contactId = std::uint64_t(frame);
-            hit.worldPos = {2, -1, 0};
-            hit.impulse = float(2.0 * std::exp(-t));
-            hit.relativeNormalSpeed = 4;
+            hit.worldPos = {200, 100, 0};            // cm, slightly to the right
+            hit.impulse = float(200.0 * std::exp(-t)); // kg.cm/s
+            hit.relativeNormalSpeed = 400;           // cm/s
             hit.materialA = MaterialId{"Steel"};
             hit.materialB = MaterialId{"Wood"};
             (void)engine.onContact(hit);
@@ -52,9 +52,9 @@ int main() {
             ContactImpactEvent slide;
             slide.phase = ContactImpactEvent::Phase::persist;
             slide.contactId = 777;
-            slide.worldPos = {-1 + (t - 1), 3, 0};
-            slide.tangentialSlideSpeed = float(.6 + .4 * std::sin(t * 3));
-            slide.normalForce = 120;
+            slide.worldPos = {-100 + 100 * (t - 1), -300, 0};          // on the left
+            slide.tangentialSlideSpeed = float(60 + 40 * std::sin(t * 3)); // cm/s
+            slide.normalForce = 12000;                                     // kg.cm/s^2 (120 N)
             slide.materialA = MaterialId{"Wood"};
             (void)engine.onContact(slide);
         }

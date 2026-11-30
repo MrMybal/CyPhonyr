@@ -7,6 +7,14 @@
 #include <functional>
 #include <vector>
 namespace cyphonyr::test {
+// Scenes are written in Cyngine's frame and units: +X forward, +Y right, +Z up, cm.
+using cyskalyr::DVec3;
+using cyskalyr::Quat;
+using cyskalyr::Vec3;
+// Rotation about +Z; a positive angle turns to the right.
+inline Quat yaw(float radians) noexcept {
+    return Quat::fromAxisAngle(Vec3::up(), radians);
+}
 struct Session {
     AudioEngine& engine;
     cydsp::AudioBuffer<float> recording;

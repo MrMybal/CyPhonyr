@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(CyPhonyr VERSION 0.1.1 LANGUAGES CXX)
+project(CyPhonyr VERSION 0.2.0 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -21,8 +21,12 @@ set(CYPHONYR_CYDSP_SOURCE_DIR "" CACHE PATH "Optional CyDSP source checkout (oth
 set(CYPHONYR_CYAUDIOCORE_SOURCE_DIR "" CACHE PATH "Optional CyAudioCore source checkout (otherwise find_package(CyAudioCore))")
 
 # ---------------------------------------------------------------------------
-# Dependencies: CyDSP (required) and CyAudioCore Devices/Files (Device target)
+# Dependencies: CySkalyr (math), CyDSP (required) and CyAudioCore Devices/Files (Device target)
 # ---------------------------------------------------------------------------
+# CySkalyr is always an installed package (static or shared, never both in one process); it brings
+# CySokl itself. Point CMAKE_PREFIX_PATH at both prefixes (scripts/deps.py resolves them).
+find_package(CySkalyr 0.6 CONFIG REQUIRED)
+
 if(NOT TARGET CyDSP::CyDSP)
     if(CYPHONYR_CYDSP_SOURCE_DIR)
         set(CYDSP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
@@ -87,7 +91,7 @@ target_compile_features(CyPhonyrCore PUBLIC cxx_std_20)
 target_include_directories(CyPhonyrCore
     PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_link_libraries(CyPhonyrCore PUBLIC CyDSP::CyDSP PRIVATE Threads::Threads)
+target_link_libraries(CyPhonyrCore PUBLIC CySkalyr::CySkalyr CyDSP::CyDSP PRIVATE Threads::Threads)
 cyphonyr_warnings(CyPhonyrCore)
 
 # ---------------------------------------------------------------------------

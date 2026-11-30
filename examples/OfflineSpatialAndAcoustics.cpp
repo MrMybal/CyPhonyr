@@ -17,19 +17,19 @@ struct Ship final : IAcousticGeometryProvider {
     void traceOcclusion(std::span<const OcclusionQuery> q, std::span<OcclusionResult> r) override {
         for (std::size_t i = 0; i < q.size(); ++i) {
             r[i] = {};
-            r[i].blocked = q[i].source.y - q[i].listener.y < -5; // a bulkhead on the right side
+            r[i].blocked = q[i].source.y - q[i].listener.y > 500; // a bulkhead on the right side (+Y)
             r[i].transmission = {.35f, .15f, .04f};
             r[i].hasDiffraction = true;
-            r[i].diffraction = {6, 4, .6f, 0};
+            r[i].diffraction = {600, 400, 60, 0}; // cm
         }
     }
-    bool queryRoom(const WorldPos&, AcousticRoomInfo& out) override {
-        out = {1, 1800, 900, {.12, .2, .3}}; // hangar
+    bool queryRoom(const cyskalyr::DVec3&, AcousticRoomInfo& out) override {
+        out = {1, 1.8e9, 9e6, {.12, .2, .3}}; // hangar: 1800 m^3, 900 m^2 (in cm^3, cm^2)
         return true;
     }
-    std::uint32_t traceReflections(const WorldPos& s, const WorldPos&, std::span<ReflectionPath> out) override {
+    std::uint32_t traceReflections(const cyskalyr::DVec3& s, const cyskalyr::DVec3&, std::span<ReflectionPath> out) override {
         for (std::size_t i = 0; i < out.size(); ++i)
-            out[i] = {{s.x, s.y + 12.0 * double(i + 1), s.z}, {.8f, .6f, .4f}};
+            out[i] = {{s.x, s.y - 1200.0 * double(i + 1), s.z}, {.8f, .6f, .4f}}; // wall on the left
         return std::uint32_t(out.size());
     }
 };
@@ -45,19 +45,21 @@ int main() {
         return 1;
     Ship ship;
     engine.setAcousticProvider(&ship);
-    const WorldPos origin{1e11, 2e10, -3e9}; // 10^8 km away: LWC keeps sub-millimetre precision
-    (void)engine.setListener(0, {origin, yawRotation(.2f), {0, 0, 0}, true});
+    // Cyngine frame: +X forward, +Y right, +Z up, cm. 10^8 km away: LWC keeps sub-millimetre precision.
+    const cyskalyr::DVec3 origin{1e13, -2e12, -3e11};
+    const auto turnLeft = cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3::up(), -.2f); // positive yaw turns right
+    (void)engine.setListener(0, {.orientation = turnLeft, .position = origin});
     std::vector<EmitterHandle> emitters;
     for (int i = 0; i < 24; ++i) {
-        const double a = i * 0.2618, r = 3 + i * 4.0;
-        emitters.push_back(engine.createEmitter({origin + WorldPos{r * std::cos(a), r * std::sin(a), 0}, {}, {}}));
+        const double a = i * 0.2618, r = 300 + i * 400.0; // a spiral turning to the left
+        emitters.push_back(engine.createEmitter({.position = origin + cyskalyr::DVec3{r * std::cos(a), -r * std::sin(a), 0}}));
         VoiceDesc d;
         d.procedural = {i % 3 ? ProceduralKind::sine : ProceduralKind::noise, 200.f + 40.f * float(i), .05f};
         d.emitter = emitters.back();
         d.reverbSendDb = -10;
         (void)engine.playVoice(d);
     }
-    const auto flyby = engine.createEmitter({origin + WorldPos{-80, 6, 0}, {40, 0, 0}, {}});
+    const auto flyby = engine.createEmitter({.position = origin + cyskalyr::DVec3{-8000, -600, 0}, .velocity = {4000, 0, 0}});
     VoiceDesc jet;
     jet.procedural = {ProceduralKind::sine, 600, .3f};
     jet.emitter = flyby;
@@ -69,7 +71,7 @@ int main() {
     (void)all.resize(2, seconds * rate);
     for (std::size_t at = 0; at < seconds * rate; at += block) {
         const double t = double(at) / rate;
-        (void)engine.setEmitter(flyby, {origin + WorldPos{-80 + 40 * t, 6, 0}, {40, 0, 0}, {}});
+        (void)engine.setEmitter(flyby, {.position = origin + cyskalyr::DVec3{-8000 + 4000 * t, -600, 0}, .velocity = {4000, 0, 0}});
         engine.update(double(block) / rate);
         (void)engine.renderOffline(out, block);
         for (std::size_t ch = 0; ch < 2; ++ch)

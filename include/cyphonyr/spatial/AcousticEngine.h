@@ -2,6 +2,7 @@
 #pragma once
 #include "cyphonyr/core/Status.h"
 #include "cyphonyr/core/Types.h"
+#include <cyskalyr/linear/Forward.h>
 #include <array>
 #include <cstdint>
 #include <span>
@@ -9,15 +10,16 @@
 namespace cyphonyr {
 // ------------------------------------------------------------------ provider interface
 // Implemented by the host (game physics, or CyPhonyr::CyphysBridge later). Called only from
-// AudioEngine::update() on the game thread, within the configured ray budget.
+// AudioEngine::update() on the game thread, within the configured ray budget. Every position
+// and length is in Cyngine's frame and units (cm).
 struct OcclusionQuery {
-    WorldPos source, listener;
+    cyskalyr::DVec3 source{}, listener{};
     std::uint32_t tag = 0; // opaque, stable per voice
 };
 struct DiffractionEdge {
     // Thin-screen geometry (cydsp::DiffractionPath): distances via the edge and the signed
-    // clearance (positive = listener in the geometrical shadow).
-    float sourceToEdge = 1, edgeToListener = 1, edgeOffset = 0;
+    // clearance (positive = listener in the geometrical shadow). cm.
+    float sourceToEdge = 100, edgeToListener = 100, edgeOffset = 0;
     float openingWidth = 0;
 };
 struct OcclusionResult {
@@ -29,12 +31,13 @@ struct OcclusionResult {
     DiffractionEdge diffraction;
 };
 struct ReflectionPath {
-    WorldPos imageSource;                    // virtual (image) source position
+    cyskalyr::DVec3 imageSource{};           // virtual (image) source position, cm
     std::array<float, 3> bandGains{1, 1, 1}; // wall reflection losses
 };
 struct AcousticRoomInfo {
     std::uint32_t roomId = 0;
-    double volumeCubicMetres = 100, surfaceSquareMetres = 120;
+    double volume = 1e8;      // cm^3 (100 m^3)
+    double surfaceArea = 1.2e6; // cm^2 (120 m^2)
     std::array<double, 3> meanAbsorption{.2, .3, .4};
 };
 class IAcousticGeometryProvider {
@@ -43,11 +46,11 @@ class IAcousticGeometryProvider {
     // Batched occlusion raycasts (one ray per query, counted against the budget).
     virtual void traceOcclusion(std::span<const OcclusionQuery> queries, std::span<OcclusionResult> results) = 0;
     // Room enclosing a position (drives cydsp::estimateRoomResponse -> reverb). false = outdoor.
-    virtual bool queryRoom(const WorldPos&, AcousticRoomInfo&) {
+    virtual bool queryRoom(const cyskalyr::DVec3&, AcousticRoomInfo&) {
         return false;
     }
     // Early reflections (image sources); each returned path costs one ray.
-    virtual std::uint32_t traceReflections(const WorldPos& /*source*/, const WorldPos& /*listener*/,
+    virtual std::uint32_t traceReflections(const cyskalyr::DVec3& /*source*/, const cyskalyr::DVec3& /*listener*/,
                                            std::span<ReflectionPath> /*out*/) {
         return 0;
     }
@@ -66,7 +69,7 @@ struct AcousticConfig {
 };
 struct AcousticPortalDesc {
     std::uint32_t id = 1, roomA = 1, roomB = 2;
-    double lengthMetres = 1, opening = 1;
+    double length = 100, opening = 1; // length in cm
     std::array<double, 3> bandGains{1, 1, 1};
 };
 struct AcousticStats {

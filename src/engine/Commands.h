@@ -1,5 +1,6 @@
 // Copyright (c) 2026 MrMybal CyberAlien. SPDX-License-Identifier: MIT
 #pragma once
+#include "core/Geometry.h"
 #include "cyphonyr/core/Types.h"
 #include "cyphonyr/voices/VoicePool.h"
 #include <cstdint>
@@ -61,7 +62,7 @@ struct StartVoiceCommand {
     ProceduralDesc procedural;
     double startPosition; // source frames
     float gain, pitchRatio, reverbSend, lowpassHz;
-    Vec3f local;
+    Vec3 local; // cm, listener frame
     std::uint32_t fadeInFrames;
     std::uint32_t exciter;
     std::uint32_t stream;
@@ -72,16 +73,16 @@ struct StartVoiceCommand {
 struct VoiceParamsCommand {
     VoiceKey key;
     float gain, pitchRatio, reverbSend, lowpassHz;
-    Vec3f local, localVelocity;
+    Vec3 local, localVelocity; // cm, cm/s, listener frame
     float diffractionDb; // reserved
     std::uint8_t mode;
     std::uint8_t diffraction;
-    float edge[4]; // sourceToEdge, edgeToListener, edgeOffset, openingWidth
+    float edge[4]; // cm: sourceToEdge, edgeToListener, edgeOffset, openingWidth
 };
 struct ReflectionCommand {
     VoiceKey key;
     std::uint32_t index, count;
-    Vec3f direction;
+    Vec3 direction; // listener frame
     float delaySeconds;
     float gains[3];
 };

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 MrMybal CyberAlien. SPDX-License-Identifier: MIT
 #include "cyphonyr/engine/AudioEngine.h"
+#include "core/DspFrame.h"
 #include "engine/EngineImpl.h"
 #include <algorithm>
 #include <new>
@@ -91,12 +92,11 @@ Status EngineImpl::initialize(const EngineConfig& c) {
     freeExciters.resize(c.maxExciters);
     for (std::uint32_t i = 0; i < c.maxExciters; ++i)
         freeExciters[i] = c.maxExciters - 1 - i;
-    if (auto s = fromDsp(doppler.prepare(c.spatial.speedOfSound, c.spatial.dopplerIntensity, c.spatial.dopplerMaxSemitones));
-        s != Status::ok)
-        return s;
+    if (!doppler.prepare(c.spatial.speedOfSound, c.spatial.dopplerIntensity, c.spatial.dopplerMaxSemitones))
+        return Status::invalid_argument;
     if (auto s = fromDsp(cydsp::airMedium(c.spatial.temperatureCelsius, c.spatial.humidityPercent, air)); s != Status::ok)
         return s;
-    air.speedMetresPerSecond = c.spatial.speedOfSound;
+    air.speedMetresPerSecond = metresForDsp(c.spatial.speedOfSound);
     scratchNearest.reserve(c.maxVirtualVoices);
     scratchQueries.reserve(c.acoustics.raysPerUpdate + 1);
     scratchResults.reserve(c.acoustics.raysPerUpdate + 1);

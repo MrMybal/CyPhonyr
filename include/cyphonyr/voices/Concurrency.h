@@ -22,7 +22,7 @@ struct ConcurrencyCandidate {
     std::uint32_t voice = 0;
     std::uint64_t startOrder = 0; // monotonic start counter (older = smaller)
     float audibility = 0;
-    float distance = 0;
+    float distance = 0; // cm
 };
 enum class ConcurrencyDecision : std::uint8_t { accept, reject, acceptAndSteal };
 // Pure, allocation-free policy evaluation. `victim` receives the voice to stop when the

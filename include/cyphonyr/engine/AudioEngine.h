@@ -101,7 +101,7 @@ class AudioEngine {
     [[nodiscard]] EmitterHandle createEmitter(const EmitterState& = {}) noexcept;
     [[nodiscard]] Status destroyEmitter(EmitterHandle) noexcept;
     [[nodiscard]] Status setEmitter(EmitterHandle, const EmitterState&) noexcept;
-    [[nodiscard]] Status setEmitterPosition(EmitterHandle, WorldPos) noexcept;
+    [[nodiscard]] Status setEmitterPosition(EmitterHandle, const cyskalyr::DVec3& position) noexcept;
 
     // ---- game thread: low-level voices ----
     [[nodiscard]] PlayingId playVoice(const VoiceDesc&, Status* status = nullptr) noexcept;
@@ -142,7 +142,7 @@ class AudioEngine {
     [[nodiscard]] std::uint32_t instanceVoiceCount(InstanceId) const noexcept;
     [[nodiscard]] Status stopInstance(InstanceId, float fadeMs = 10) noexcept;
     [[nodiscard]] Status setInstanceRtpc(InstanceId, RtpcId, float value) noexcept;
-    [[nodiscard]] Status setInstancePosition(InstanceId, WorldPos) noexcept;
+    [[nodiscard]] Status setInstancePosition(InstanceId, const cyskalyr::DVec3& position) noexcept;
     // Voices currently owned by an instance (diagnostics / tests).
     [[nodiscard]] std::uint32_t instanceVoices(InstanceId, PlayingId* out, std::uint32_t capacity) const noexcept;
     [[nodiscard]] SoundId voiceSound(PlayingId) const noexcept;

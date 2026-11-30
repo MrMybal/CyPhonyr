@@ -11,9 +11,9 @@
 #include <memory>
 namespace cyphonyr::bridges {
 struct CyphysBridgeConfig {
-    float maxRayDistance = 500; // metres
+    float maxRayDistance = 50000; // cm
     std::uint32_t collisionMask = ~0u;
-    float defaultThickness = .2f; // metres, for cydsp::materialResponse
+    float defaultThickness = 20; // cm, for cydsp::materialResponse (converted at the CyDSP boundary)
 };
 // `world` is the host Cyphys world/runtime object (opaque here to keep Core independent).
 [[nodiscard]] std::unique_ptr<IAcousticGeometryProvider> makeCyphysAcousticProvider(void* world,

@@ -1,7 +1,8 @@
 // Copyright (c) 2026 MrMybal CyberAlien. SPDX-License-Identifier: MIT
 #include "cyphonyr/events/ParameterSystem.h"
 #include <algorithm>
-#include <cmath>
+#include <cyskalyr/core/Math.h>
+#include <cyskalyr/core/Scalar.h>
 namespace cyphonyr {
 namespace {
 constexpr float curveK = 3.f; // exponential/log curvature
@@ -14,7 +15,7 @@ float hermite(float y0, float y1, float m0, float m1, float h, float t) noexcept
 
 Status RtpcCurve::validate() const noexcept {
     for (std::size_t i = 0; i < points.size(); ++i) {
-        if (!std::isfinite(points[i].x) || !std::isfinite(points[i].y))
+        if (!cyskalyr::isFinite(points[i].x) || !cyskalyr::isFinite(points[i].y))
             return Status::invalid_argument;
         if (i && !(points[i].x > points[i - 1].x))
             return Status::invalid_argument;
@@ -40,9 +41,9 @@ float RtpcCurve::evaluate(float x) const noexcept {
     case CurveShape::linear:
         return a.y + t * (b.y - a.y);
     case CurveShape::exponential:
-        return a.y + (b.y - a.y) * (std::exp(curveK * t) - 1.f) / (std::exp(curveK) - 1.f);
+        return a.y + (b.y - a.y) * (cyskalyr::exp(curveK * t) - 1.f) / (cyskalyr::exp(curveK) - 1.f);
     case CurveShape::logarithmic:
-        return a.y + (b.y - a.y) * std::log1p((std::exp(curveK) - 1.f) * t) / curveK;
+        return a.y + (b.y - a.y) * cyskalyr::log1p((cyskalyr::exp(curveK) - 1.f) * t) / curveK;
     case CurveShape::piecewiseSpline: {
         // Monotone cubic Hermite (Fritsch-Butland weighted harmonic tangents).
         auto secant = [this](std::size_t k) {
@@ -66,8 +67,8 @@ float RtpcCurve::evaluate(float x) const noexcept {
             m0 = m1 = 0;
         } else {
             // Endpoint tangents are clamped to keep the segment monotone.
-            m0 = std::clamp(m0 / d, 0.f, 3.f) * d;
-            m1 = std::clamp(m1 / d, 0.f, 3.f) * d;
+            m0 = cyskalyr::clamp(m0 / d, 0.f, 3.f) * d;
+            m1 = cyskalyr::clamp(m1 / d, 0.f, 3.f) * d;
         }
         return hermite(a.y, b.y, m0, m1, h, t);
     }
@@ -80,7 +81,7 @@ Status ParameterSystem::defineRtpc(const RtpcDesc& d) {
         return Status::invalid_argument;
     Rtpc r;
     r.desc = d;
-    r.target = r.current = std::clamp(d.defaultValue, d.minimum, d.maximum);
+    r.target = r.current = cyskalyr::clamp(d.defaultValue, d.minimum, d.maximum);
     rtpcs_[d.id.value] = r;
     return Status::ok;
 }
@@ -91,10 +92,10 @@ Status ParameterSystem::setGlobal(RtpcId id, float v, bool immediate) {
     const auto it = rtpcs_.find(id.value);
     if (it == rtpcs_.end())
         return Status::not_found;
-    if (!std::isfinite(v))
+    if (!cyskalyr::isFinite(v))
         return Status::invalid_argument;
     auto& r = it->second;
-    r.target = std::clamp(v, r.desc.minimum, r.desc.maximum);
+    r.target = cyskalyr::clamp(v, r.desc.minimum, r.desc.maximum);
     if (immediate || r.desc.smoothingMs <= 0)
         r.current = r.target;
     return Status::ok;
@@ -103,9 +104,9 @@ Status ParameterSystem::setForEmitter(EmitterHandle e, RtpcId id, float v) {
     const auto it = rtpcs_.find(id.value);
     if (it == rtpcs_.end())
         return Status::not_found;
-    if (!e.valid() || !std::isfinite(v))
+    if (!e.valid() || !cyskalyr::isFinite(v))
         return Status::invalid_argument;
-    v = std::clamp(v, it->second.desc.minimum, it->second.desc.maximum);
+    v = cyskalyr::clamp(v, it->second.desc.minimum, it->second.desc.maximum);
     for (auto& o : emitterRtpcs_)
         if (o.emitter == e.packed() && o.rtpc == id.value) {
             o.value = v;
@@ -140,9 +141,9 @@ void ParameterSystem::advance(double dt) noexcept {
             r.current = r.target;
             continue;
         }
-        const float k = 1.f - float(std::exp(-dt * 1000.0 / r.desc.smoothingMs));
+        const float k = 1.f - float(cyskalyr::exp(-dt * 1000.0 / r.desc.smoothingMs));
         r.current += (r.target - r.current) * k;
-        if (std::fabs(r.target - r.current) <= 1e-6f * std::max(1.f, std::fabs(r.target)))
+        if (cyskalyr::abs(r.target - r.current) <= 1e-6f * cyskalyr::max(1.f, cyskalyr::abs(r.target)))
             r.current = r.target;
     }
 }

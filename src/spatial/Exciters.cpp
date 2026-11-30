@@ -1,7 +1,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien. SPDX-License-Identifier: MIT
 #include "spatial/Exciters.h"
+#include "core/DspFrame.h"
 #include <algorithm>
-#include <cmath>
 #include <new>
 namespace cyphonyr::detail {
 Status ExciterPool::prepare(double rate, std::size_t block, std::size_t count) {
@@ -38,7 +38,7 @@ void ExciterPool::setup(std::uint32_t index, const ExciterSetup& s) noexcept {
     slot.params = s.contact;
     (void)slot.exciter.setParameters(slot.params);
     slot.sliding = s.contact.kind == cydsp::ContactKind::sliding || s.contact.kind == cydsp::ContactKind::rolling;
-    slot.pendingImpulse = std::clamp(s.impulse, 0.0, 100.0);
+    slot.pendingImpulse = cyskalyr::clamp(s.impulse, 0.0, 100.0);
     slot.quietFrames = 0;
 }
 
@@ -47,8 +47,8 @@ void ExciterPool::contact(std::uint32_t index, double normalForce, double veloci
         return;
     auto& slot = *slots_[index];
     slot.params.kind = rolling ? cydsp::ContactKind::rolling : cydsp::ContactKind::sliding;
-    slot.params.normalForceNewtons = std::clamp(normalForce, 0.0, 10000.0);
-    slot.params.velocityMetresPerSecond = std::clamp(velocity, -100.0, 100.0);
+    slot.params.normalForceNewtons = cyskalyr::clamp(metresForDsp(normalForce), 0.0, 10000.0);
+    slot.params.velocityMetresPerSecond = cyskalyr::clamp(metresForDsp(velocity), -100.0, 100.0);
     (void)slot.exciter.setParameters(slot.params);
     slot.sliding = true;
     slot.quietFrames = 0;
@@ -85,7 +85,7 @@ bool ExciterPool::render(std::uint32_t index, float* out, std::size_t n) noexcep
     const auto r = res.channel(0);
     for (std::size_t i = 0; i < n; ++i) {
         out[i] = r[i];
-        peak = std::max(peak, std::fabs(r[i]));
+        peak = cyskalyr::max(peak, cyskalyr::abs(r[i]));
     }
     if (!slot.sliding && peak < 1e-5f)
         slot.quietFrames += n;

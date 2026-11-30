@@ -23,8 +23,8 @@ VoiceDesc sineAt(EmitterHandle e, float hz, float amp) {
     VoiceDesc d;
     d.procedural = {ProceduralKind::sine, hz, amp};
     d.emitter = e;
-    d.attenuation.minDistance = 1000; // no distance attenuation unless asked
-    d.attenuation.maxDistance = 2000;
+    d.attenuation.minDistance = 100000; // 1 km: no distance attenuation unless asked
+    d.attenuation.maxDistance = 200000;
     return d;
 }
 double channelEnergy(const Session& s, std::size_t ch, double a, double b) {
@@ -49,14 +49,14 @@ int bestLag(std::span<const float> x, std::span<const float> y, int maxLag) {
 struct MockProvider : IAcousticGeometryProvider {
     bool wall = false, diffraction = false;
     std::array<float, 3> transmission{.3f, .12f, .03f};
-    DiffractionEdge edge{4, 4, .5f, 0};
+    DiffractionEdge edge{400, 400, 50, 0};
     std::uint64_t rays = 0;
     std::set<std::uint32_t> tags;
     std::uint32_t maxBatch = 0;
     bool indoor = false;
     AcousticRoomInfo room;
     std::uint32_t sourceRoom = 0; // portal scenario: source room id (0 = same as listener)
-    double sourceRoomX = 1e300;    // sources beyond this x are in `sourceRoom`
+    double sourceRoomX = 1e300;    // sources beyond this x (cm) are in `sourceRoom`
     std::vector<ReflectionPath> reflections;
     void traceOcclusion(std::span<const OcclusionQuery> q, std::span<OcclusionResult> r) override {
         rays += q.size();
@@ -70,7 +70,7 @@ struct MockProvider : IAcousticGeometryProvider {
             r[i].diffraction = edge;
         }
     }
-    bool queryRoom(const WorldPos& p, AcousticRoomInfo& out) override {
+    bool queryRoom(const DVec3& p, AcousticRoomInfo& out) override {
         if (!indoor)
             return false;
         out = room;
@@ -78,7 +78,7 @@ struct MockProvider : IAcousticGeometryProvider {
             out.roomId = sourceRoom;
         return true;
     }
-    std::uint32_t traceReflections(const WorldPos&, const WorldPos&, std::span<ReflectionPath> out) override {
+    std::uint32_t traceReflections(const DVec3&, const DVec3&, std::span<ReflectionPath> out) override {
         const auto n = std::min(out.size(), reflections.size());
         for (std::size_t i = 0; i < n; ++i)
             out[i] = reflections[i];
@@ -91,20 +91,20 @@ CY_TEST(lwcScenesAreBitIdenticalAt1e8km) {
     auto render = [](double origin) {
         AudioEngine engine;
         (void)engine.initialize(config(OutputMode::binaural));
-        const WorldPos base{origin, -origin * .5, origin * .25};
-        (void)engine.setListener(0, {base, yawRotation(.3f), {0, 2, 0}, true});
-        // Offsets exactly representable at 1e11 m: the double subtraction is exact.
-        const auto e = engine.createEmitter({base + WorldPos{3, 1.5, .25}, {-5, 0, 0}, {}});
+        const DVec3 base{origin, origin * .5, origin * .25};
+        (void)engine.setListener(0, {.orientation = yaw(-.3f), .position = base, .velocity = {0, -200, 0}});
+        // Offsets exactly representable at 1e13 cm: the double subtraction is exact.
+        const auto e = engine.createEmitter({.position = base + DVec3{300, -150, 25}, .velocity = {-500, 0, 0}});
         auto d = sineAt(e, 500, .3f);
-        d.attenuation.minDistance = 1;
+        d.attenuation.minDistance = 100;
         (void)engine.playVoice(d);
-        const auto e2 = engine.createEmitter({base + WorldPos{-0.0009765625, 2, 0}, {}, {}}); // ~1 mm
+        const auto e2 = engine.createEmitter({.position = base + DVec3{-0.09765625, -200, 0}}); // ~1 mm
         (void)engine.playVoice(sineAt(e2, 900, .2f));
         Session s(engine, .5);
         s.runUntil(.5);
         return std::vector<float>(s.recording.block().channel(0).begin(), s.recording.block().channel(0).end());
     };
-    const auto near = render(0), far = render(1e11); // 10^8 km
+    const auto near = render(0), far = render(1e13); // 10^8 km in cm
     CY_CHECK(near == far);
     CY_CHECK(peak(near) > .05);
 }
@@ -112,11 +112,11 @@ CY_TEST(lwcScenesAreBitIdenticalAt1e8km) {
 CY_TEST(binauralHrtfLevelAndTimeDifferences) {
     AudioEngine engine;
     CY_CHECK_OK(engine.initialize(config(OutputMode::binaural)));
-    const auto left = engine.createEmitter({{0, 2, 0}, {}, {}});
+    const auto left = engine.createEmitter({.position = {0, -200, 0}}); // left is -Y
     VoiceDesc d;
     d.procedural = {ProceduralKind::noise, 0, .3f};
     d.emitter = left;
-    d.attenuation.minDistance = 100;
+    d.attenuation.minDistance = 10000;
     const auto id = engine.playVoice(d);
     Session s(engine, 1.0);
     s.runUntil(1.0);
@@ -126,17 +126,17 @@ CY_TEST(binauralHrtfLevelAndTimeDifferences) {
     CY_CHECK(ild > 3); // left ear louder
     const int lag = bestLag(s.channel(0, .2, .6), s.channel(1, .2, .6), 48);
     CY_CHECK(lag >= 10 && lag <= 40); // right ear later by ~0.2-0.8 ms
-    CY_CHECK_OK(engine.setEmitterPosition(left, {0, -2, 0}));
+    CY_CHECK_OK(engine.setEmitterPosition(left, {0, 200, 0}));
     Session r(engine, 1.0);
     r.runUntil(1.0);
     CY_CHECK(toDb(std::sqrt(channelEnergy(r, 1, .2, 1) / channelEnergy(r, 0, .2, 1))) > 3);
 }
 
 CY_TEST(dopplerShiftMatchesTheory) {
-    for (const float v : {-34.3f, 34.3f}) {
+    for (const float v : {-3430.f, 3430.f}) { // cm/s
         AudioEngine engine;
         CY_CHECK_OK(engine.initialize(config(OutputMode::stereo)));
-        const auto e = engine.createEmitter({{20, 0, 0}, {v, 0, 0}, {}});
+        const auto e = engine.createEmitter({.position = {2000, 0, 0}, .velocity = {v, 0, 0}});
         (void)engine.playVoice(sineAt(e, 1000, .4f));
         Session s(engine, 1.0);
         s.runUntil(1.0);
@@ -145,7 +145,7 @@ CY_TEST(dopplerShiftMatchesTheory) {
         for (std::size_t i = 1; i < ch.size(); ++i)
             crossings += (ch[i - 1] < 0) != (ch[i] < 0);
         const double hz = double(crossings) * .5 * 48000 / double(ch.size());
-        const double expected = 1000 * 343.0 / (343.0 + v); // approaching (v < 0) -> higher
+        const double expected = 1000 * 34300.0 / (34300.0 + v); // approaching (v < 0) -> higher
         CY_CHECK_NEAR(hz, expected, expected * .01);
     }
 }
@@ -154,7 +154,7 @@ CY_TEST(vbapSurroundRouting) {
     AudioEngine engine;
     CY_CHECK_OK(engine.initialize(config(OutputMode::surround51)));
     CY_CHECK(engine.outputChannels() == 6);
-    const auto e = engine.createEmitter({{5 * std::cos(.5236), 5 * std::sin(.5236), 0}, {}, {}});
+    const auto e = engine.createEmitter({.position = {500 * std::cos(.5236), -500 * std::sin(.5236), 0}}); // front left
     const auto id = engine.playVoice(sineAt(e, 300, .5f));
     Session s(engine, .6);
     s.runUntil(.3);
@@ -162,7 +162,7 @@ CY_TEST(vbapSurroundRouting) {
     const double l = channelEnergy(s, 0, .1, .3);
     for (std::size_t ch = 1; ch < 6; ++ch)
         CY_CHECK(toDb(std::sqrt(channelEnergy(s, ch, .1, .3) / l)) < -20);
-    CY_CHECK_OK(engine.setEmitterPosition(e, {5 * std::cos(-1.9199), 5 * std::sin(-1.9199), 0})); // -110 deg
+    CY_CHECK_OK(engine.setEmitterPosition(e, {500 * std::cos(1.9199), 500 * std::sin(1.9199), 0})); // 110 deg right
     s.runUntil(.6);
     const double rs = channelEnergy(s, 5, .45, .6);
     for (std::size_t ch = 0; ch < 5; ++ch)
@@ -172,17 +172,17 @@ CY_TEST(vbapSurroundRouting) {
 
 CY_TEST(hoaFarFieldAndHrtfNearField) {
     auto cfg = config(OutputMode::binaural);
-    cfg.spatial.hoaDistance = 50;
+    cfg.spatial.hoaDistance = 5000;
     cfg.spatial.hoaOrder = 3;
     AudioEngine engine;
     CY_CHECK_OK(engine.initialize(cfg));
-    const auto nearE = engine.createEmitter({{5, 0, 0}, {}, {}});
-    const auto farE = engine.createEmitter({{0, 200, 0}, {}, {}}); // far, on the left
+    const auto nearE = engine.createEmitter({.position = {500, 0, 0}});
+    const auto farE = engine.createEmitter({.position = {0, -20000, 0}}); // far, on the left
     const auto nearV = engine.playVoice(sineAt(nearE, 2000, .0f));
     VoiceDesc fd;
     fd.procedural = {ProceduralKind::noise, 0, .4f};
     fd.emitter = farE;
-    fd.attenuation.minDistance = 1000;
+    fd.attenuation.minDistance = 100000;
     const auto farV = engine.playVoice(fd);
     Session s(engine, 1.0);
     s.runUntil(1.0);
@@ -192,7 +192,7 @@ CY_TEST(hoaFarFieldAndHrtfNearField) {
     CY_CHECK(t.hoaVoices == 1 && t.hrtfVoices == 1);
     CY_CHECK(toDb(std::sqrt(channelEnergy(s, 0, .3, 1) / channelEnergy(s, 1, .3, 1))) > 2); // still left
     // Moving inside the HOA radius switches back to HRTF (crossfaded, no click).
-    CY_CHECK_OK(engine.setEmitterPosition(farE, {0, 10, 0}));
+    CY_CHECK_OK(engine.setEmitterPosition(farE, {0, -1000, 0}));
     Session s2(engine, .5);
     s2.runUntil(.5);
     CY_CHECK(engine.voiceSpatialMode(farV) == SpatialMode::hrtf);
@@ -208,11 +208,11 @@ CY_TEST(neuralHrtfWhenAModelIsSupplied) {
     std::memcpy(cfg.spatial.neuralModel.data(), bytes.data(), bytes.size());
     AudioEngine engine;
     CY_CHECK_OK(engine.initialize(cfg));
-    const auto e = engine.createEmitter({{0, 3, 0}, {}, {}});
+    const auto e = engine.createEmitter({.position = {0, -300, 0}}); // left
     VoiceDesc d;
     d.procedural = {ProceduralKind::noise, 0, .3f};
     d.emitter = e;
-    d.attenuation.minDistance = 100;
+    d.attenuation.minDistance = 10000;
     const auto id = engine.playVoice(d);
     Session s(engine, 1.0);
     s.runUntil(1.0);
@@ -232,7 +232,7 @@ struct TwoTone {
     explicit TwoTone(EngineConfig cfg = config(OutputMode::stereo)) {
         (void)engine.initialize(cfg);
         engine.setAcousticProvider(&provider);
-        e = engine.createEmitter({{8, 0, 0}, {}, {}});
+        e = engine.createEmitter({.position = {800, 0, 0}});
         (void)engine.playVoice(sineAt(e, 200, .3f));
         (void)engine.playVoice(sineAt(e, 6000, .3f));
     }
@@ -282,7 +282,7 @@ CY_TEST(rayBudgetIsAmortisedRoundRobin) {
     MockProvider p;
     engine.setAcousticProvider(&p);
     for (int i = 0; i < 100; ++i) {
-        const auto e = engine.createEmitter({{2.0 + i, double(i % 7), 0}, {}, {}});
+        const auto e = engine.createEmitter({.position = {200.0 + 100 * i, -100.0 * (i % 7), 0}});
         (void)engine.playVoice(sineAt(e, 100 + float(i), .001f));
     }
     std::uint32_t worst = 0;
@@ -300,7 +300,7 @@ CY_TEST(roomSizeDrivesTheReverb) {
         (void)engine.initialize(cfg);
         MockProvider p;
         p.indoor = true;
-        p.room = {7, volume, surface, {absorption, absorption, absorption}};
+        p.room = {7, volume, surface, {absorption, absorption, absorption}}; // cm^3, cm^2
         engine.setAcousticProvider(&p);
         Pcm click(1, 96000, [](std::size_t, std::size_t i) { return i == 48000 ? .9f : 0.f; });
         (void)engine.registerSound({SoundId{"click"}, 48000, false, 0, 0}, click.view());
@@ -312,8 +312,8 @@ CY_TEST(roomSizeDrivesTheReverb) {
         s.runUntil(2.0);
         return std::pair{energy(s.channel(0, 1.4, 2.0)), engine.acousticStats().reverbDecaySeconds};
     };
-    const auto [hall, hallDecay] = tail(8000, 2400, .08);
-    const auto [closet, closetDecay] = tail(20, 45, .6);
+    const auto [hall, hallDecay] = tail(8e9, 2.4e7, .08);  // 8000 m^3, 2400 m^2
+    const auto [closet, closetDecay] = tail(2e7, 4.5e5, .6); // 20 m^3, 45 m^2
     CY_CHECK(hallDecay > 2 * closetDecay);
     CY_CHECK(toDb(std::sqrt(hall / std::max(closet, 1e-30))) > 10);
 }
@@ -322,13 +322,13 @@ CY_TEST(portalsTransferBetweenRooms) {
     TwoTone t;
     const auto [lowOpen, highOpen] = t.measure();
     (void)highOpen;
-    const AcousticRoomInfo rooms[] = {{1, 200, 220, {.2, .3, .4}}, {2, 200, 220, {.2, .3, .4}}};
-    const AcousticPortalDesc portal[] = {{1, 1, 2, .1, 1, {.5, .25, .1}}};
+    const AcousticRoomInfo rooms[] = {{1, 2e8, 2.2e6, {.2, .3, .4}}, {2, 2e8, 2.2e6, {.2, .3, .4}}};
+    const AcousticPortalDesc portal[] = {{1, 1, 2, 10, 1, {.5, .25, .1}}};
     CY_CHECK_OK(t.engine.setAcousticPortals(rooms, portal));
     t.provider.indoor = true;
     t.provider.room = rooms[0];
     t.provider.sourceRoom = 2;
-    t.provider.sourceRoomX = 4; // the emitter (x = 8) is in room 2
+    t.provider.sourceRoomX = 400; // the emitter (x = 800 cm) is in room 2
     const auto [lowPortal, highPortal] = t.measure();
     CY_CHECK_NEAR(toDb(lowPortal / lowOpen), toDb(.5), 1.0);
     CY_CHECK(highPortal < lowPortal);
@@ -340,11 +340,11 @@ CY_TEST(earlyReflectionArrivesAtTheImageSourceDelay) {
     AudioEngine engine;
     CY_CHECK_OK(engine.initialize(cfg));
     MockProvider p;
-    p.reflections.push_back({{2, 13.5833, 0}, {.9f, .9f, .9f}}); // path 13.73 m vs 2 m direct
+    p.reflections.push_back({{200, -1358.33, 0}, {.9f, .9f, .9f}}); // path 13.73 m vs 2 m direct
     engine.setAcousticProvider(&p);
     Pcm click(1, 96000, [](std::size_t, std::size_t i) { return i == 24000 ? .9f : 0.f; });
     CY_CHECK_OK(engine.registerSound({SoundId{"click"}, 48000, false, 0, 0}, click.view()));
-    const auto e = engine.createEmitter({{2, 0, 0}, {}, {}});
+    const auto e = engine.createEmitter({.position = {200, 0, 0}});
     VoiceDesc d;
     d.sound = SoundId{"click"};
     d.emitter = e;
@@ -361,7 +361,7 @@ CY_TEST(earlyReflectionArrivesAtTheImageSourceDelay) {
     for (std::size_t i = direct + 480; i < direct + 4800; ++i)
         if (std::fabs(out[i]) > std::fabs(out[echo]))
             echo = i;
-    const double expected = (std::sqrt(2.0 * 2.0 + 13.5833 * 13.5833) - 2.0) / 343.0 * 48000.0;
+    const double expected = (std::sqrt(200.0 * 200.0 + 1358.33 * 1358.33) - 200.0) / 34300.0 * 48000.0;
     CY_CHECK_NEAR(double(echo - direct), expected, 48);  // within 1 ms
     CY_CHECK(std::fabs(out[echo]) > 1e-4);
 }
@@ -374,16 +374,16 @@ struct Physics {
         (void)engine.registerPhysicsMaterial({MaterialId{"Steel"}, 520, .5f, 1.3f, ModalSurfaceKind::plate});
         ImpactSoundRule rule;
         rule.a = MaterialId{"Steel"};
-        rule.minImpulse = .02f;
+        rule.minImpulse = 2; // kg.cm/s (0.02 N.s)
         rule.cooldownMs = 50;
         (void)engine.addImpactRule(rule);
     }
     ContactImpactEvent impact(std::uint64_t id, float impulse) const {
         ContactImpactEvent ev;
         ev.contactId = id;
-        ev.worldPos = {2, 0, 0};
+        ev.worldPos = {200, 0, 0};
         ev.impulse = impulse;
-        ev.relativeNormalSpeed = 3;
+        ev.relativeNormalSpeed = 300;
         ev.materialA = MaterialId{"Steel"};
         ev.materialB = MaterialId{"Wood"};
         return ev;
@@ -394,20 +394,20 @@ struct Physics {
 CY_TEST(impactEnergyFollowsTheImpulse) {
     Physics ph;
     Session s(ph.engine, 3.0);
-    CY_CHECK_OK(ph.engine.onContact(ph.impact(1, .5f)));
+    CY_CHECK_OK(ph.engine.onContact(ph.impact(1, 50)));  // kg.cm/s (0.5 N.s)
     s.runUntil(1.5);
-    CY_CHECK_OK(ph.engine.onContact(ph.impact(2, 1.0f)));
+    CY_CHECK_OK(ph.engine.onContact(ph.impact(2, 100))); // 1 N.s
     s.runUntil(3.0);
     const double a = peak(s.channel(0, 0, 1.4)), b = peak(s.channel(0, 1.5, 2.9));
-    std::printf("    impact peaks: %.4f (0.5 N.s) / %.4f (1.0 N.s)\n", a, b);
+    std::printf("    impact peaks: %.4f (50 kg.cm/s) / %.4f (100 kg.cm/s)\n", a, b);
     CY_CHECK(a > 1e-3);
     CY_CHECK_NEAR(b / a, 2.0, .1); // linear in impulse => energy ~ impulse^2
     CY_CHECK_NEAR(energy(s.channel(0, 1.5, 2.9)) / energy(s.channel(0, 0, 1.4)), 4.0, .4);
     CY_CHECK(ph.engine.physicsAudioStats().impactsPlayed == 2);
-    CY_CHECK(ph.engine.onContact(ph.impact(2, 1.0f)) == Status::ok); // other cooldown window passed
-    CY_CHECK(ph.engine.onContact(ph.impact(2, 1.0f)) == Status::rejected); // cooldown
-    CY_CHECK(ph.engine.onContact(ph.impact(3, .001f)) == Status::rejected); // below threshold
-    auto unknown = ph.impact(4, 1);
+    CY_CHECK(ph.engine.onContact(ph.impact(2, 100)) == Status::ok); // other cooldown window passed
+    CY_CHECK(ph.engine.onContact(ph.impact(2, 100)) == Status::rejected); // cooldown
+    CY_CHECK(ph.engine.onContact(ph.impact(3, .1f)) == Status::rejected); // below threshold
+    auto unknown = ph.impact(4, 100);
     unknown.materialA = unknown.materialB = MaterialId{"Glass"};
     CY_CHECK(ph.engine.onContact(unknown) == Status::not_found);
 }
@@ -417,8 +417,8 @@ CY_TEST(slidingFrictionIsContinuous) {
     Session s(ph.engine, 3.0, 480);
     ContactImpactEvent slide = ph.impact(9, 0);
     slide.phase = ContactImpactEvent::Phase::persist;
-    slide.tangentialSlideSpeed = 1.2f;
-    slide.normalForce = 30;
+    slide.tangentialSlideSpeed = 120; // cm/s
+    slide.normalForce = 3000;         // kg.cm/s^2 (30 N)
     s.runUntil(1.5, [&](std::size_t) { (void)ph.engine.onContact(slide); });
     CY_CHECK(ph.engine.physicsAudioStats().activeSlides == 1);
     const double mid = rms(s.channel(0, .5, 1.4));

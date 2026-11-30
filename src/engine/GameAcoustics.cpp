@@ -1,9 +1,9 @@
 // Copyright (c) 2026 MrMybal CyberAlien. SPDX-License-Identifier: MIT
 // Game thread: geometric acoustics (ray budget, occlusion, diffraction, portals, rooms ->
 // reverb) and physics audio (impacts / sliding contacts -> ContactExciter voices or cues).
+#include "core/DspFrame.h"
 #include "engine/EngineImpl.h"
 #include <algorithm>
-#include <cmath>
 #include <new>
 namespace cyphonyr {
 using namespace detail;
@@ -24,7 +24,7 @@ SpatialMode EngineImpl::chooseMode(const GameVoice& v) const noexcept {
 
 void EngineImpl::updateAcoustics() noexcept {
     const auto& ac = config.acoustics;
-    const float k = ac.occlusionSmoothingMs > 0 ? 1.f - float(std::exp(-lastDt * 1000.0 / ac.occlusionSmoothingMs)) : 1.f;
+    const float k = ac.occlusionSmoothingMs > 0 ? 1.f - float(cyskalyr::exp(-lastDt * 1000.0 / ac.occlusionSmoothingMs)) : 1.f;
     std::uint32_t occluded = 0, diffracted = 0, reflecting = 0;
     for (auto idx : denseVoices) {
         auto& v = voices[idx];
@@ -98,7 +98,8 @@ void EngineImpl::updateAcoustics() noexcept {
     if (!scratchQueries.empty())
         provider->traceOcclusion(scratchQueries, scratchResults);
     AcousticRoomInfo listenerRoom;
-    const bool listenerIndoor = hasPortals && provider->queryRoom(listeners[0].position, listenerRoom);
+    const auto& listenerPosition = listeners[0].position;
+    const bool listenerIndoor = hasPortals && provider->queryRoom(listenerPosition, listenerRoom);
     for (std::size_t q = 0; q < scratchQueries.size(); ++q) {
         auto& v = voices[scratchQueryVoice[q]];
         const auto& r = scratchResults[q];
@@ -107,7 +108,7 @@ void EngineImpl::updateAcoustics() noexcept {
         v.edge = r.diffraction;
         v.occTarget = r.blocked ? r.transmission : std::array<float, 3>{1, 1, 1};
         for (auto& t : v.occTarget)
-            t = std::clamp(t, 0.f, 1.f);
+            t = cyskalyr::clamp(t, 0.f, 1.f);
         if (listenerIndoor) {
             AcousticRoomInfo sourceRoom;
             if (provider->queryRoom(scratchQueries[q].source, sourceRoom) && sourceRoom.roomId != listenerRoom.roomId) {
@@ -130,21 +131,21 @@ void EngineImpl::updateAcoustics() noexcept {
     if ((now - lastRoomQuery) * 1000.0 >= ac.roomUpdatePeriodMs) {
         lastRoomQuery = now;
         AcousticRoomInfo info;
-        if (provider->queryRoom(listeners[0].position, info)) {
+        if (provider->queryRoom(listenerPosition, info)) {
             cydsp::AcousticRoom room;
             room.id = info.roomId;
-            room.volumeCubicMetres = info.volumeCubicMetres;
-            room.surfaceSquareMetres = info.surfaceSquareMetres;
+            room.volumeCubicMetres = cubicMetresForDsp(info.volume);
+            room.surfaceSquareMetres = squareMetresForDsp(info.surfaceArea);
             room.meanAbsorption = info.meanAbsorption;
             cydsp::RoomResponse resp;
             if (cydsp::estimateRoomResponse(room, air, resp) == cydsp::Status::ok) {
                 Command c;
                 c.type = CommandType::reverbParams;
                 for (int b = 0; b < 3; ++b)
-                    c.ext.values[b] = std::clamp(resp.decaySeconds[std::size_t(b)], .05, 30.0);
-                c.ext.values[3] = std::clamp(resp.preDelaySeconds * 1000.0, 0.0, 240.0);
-                c.ext.values[4] = std::clamp(resp.diffusion, 0.0, 1.0);
-                c.ext.values[5] = std::clamp(resp.wet, 0.0, 1.0);
+                    c.ext.values[b] = cyskalyr::clamp(resp.decaySeconds[std::size_t(b)], .05, 30.0);
+                c.ext.values[3] = cyskalyr::clamp(resp.preDelaySeconds * 1000.0, 0.0, 240.0);
+                c.ext.values[4] = cyskalyr::clamp(resp.diffusion, 0.0, 1.0);
+                c.ext.values[5] = cyskalyr::clamp(resp.wet, 0.0, 1.0);
                 c.ext.a = framesFromMs(200);
                 if (post(c)) {
                     acousticStatsValue.listenerRoom = info.roomId;
@@ -167,20 +168,21 @@ PlayingId EngineImpl::startContactVoice(const ImpactSoundRule& rule, const Physi
     s = {};
     s.contact.kind = sliding ? (ev.rolling ? cydsp::ContactKind::rolling : cydsp::ContactKind::sliding)
                              : cydsp::ContactKind::impact;
-    s.contact.normalForceNewtons = std::clamp(double(sliding ? ev.normalForce : 1.f), 0.0, 10000.0);
-    s.contact.velocityMetresPerSecond = std::clamp(double(ev.tangentialSlideSpeed), -100.0, 100.0);
-    s.contact.friction = std::clamp(double(mat.friction), 0.0, 2.0);
-    s.contact.roughness = std::clamp(double(mat.roughness), 0.0, 1.0);
-    s.contact.roughnessSpacingMetres = std::clamp(double(mat.roughnessSpacing), 1e-5, 1.0);
-    s.contact.massKg = std::clamp(double(mat.massKg), 1e-6, 100.0);
-    s.contact.stiffnessNewtonsPerMetre = std::clamp(double(mat.stiffness), 1.0, 1e9);
+    // CyDSP works in SI units: kg.cm/s^2 -> N, cm/s -> m/s, cm -> m, kg.cm/s -> N.s.
+    s.contact.normalForceNewtons = cyskalyr::clamp(metresForDsp(sliding ? ev.normalForce : 100.f), 0.0, 10000.0);
+    s.contact.velocityMetresPerSecond = cyskalyr::clamp(metresForDsp(ev.tangentialSlideSpeed), -100.0, 100.0);
+    s.contact.friction = cyskalyr::clamp(double(mat.friction), 0.0, 2.0);
+    s.contact.roughness = cyskalyr::clamp(double(mat.roughness), 0.0, 1.0);
+    s.contact.roughnessSpacingMetres = cyskalyr::clamp(metresForDsp(mat.roughnessSpacing), 1e-5, 1.0);
+    s.contact.massKg = cyskalyr::clamp(double(mat.massKg), 1e-6, 100.0);
+    s.contact.stiffnessNewtonsPerMetre = cyskalyr::clamp(double(mat.stiffness), 1.0, 1e9);
     // Force (N) -> output scaling: ~0.25 FS for a 1 N.s impact on a default material.
-    s.contact.gain = std::clamp(double(mat.gain) * 6e-5, -100.0, 100.0);
-    s.fundamentalHz = std::clamp(double(mat.fundamentalHz), 20.0, config.sampleRate * .4);
-    s.decaySeconds = std::clamp(double(mat.decaySeconds), .01, 20.0);
-    s.aspect = std::clamp(double(mat.aspect), .1, 10.0);
+    s.contact.gain = cyskalyr::clamp(double(mat.gain) * 6e-5, -100.0, 100.0);
+    s.fundamentalHz = cyskalyr::clamp(double(mat.fundamentalHz), 20.0, config.sampleRate * .4);
+    s.decaySeconds = cyskalyr::clamp(double(mat.decaySeconds), .01, 20.0);
+    s.aspect = cyskalyr::clamp(double(mat.aspect), .1, 10.0);
     s.plate = mat.surface == ModalSurfaceKind::plate;
-    s.impulse = sliding ? 0.0 : std::clamp(double(ev.impulse), 0.0, 100.0);
+    s.impulse = sliding ? 0.0 : cyskalyr::clamp(metresForDsp(ev.impulse), 0.0, 100.0);
     Command setup;
     setup.type = CommandType::exciterSetup;
     setup.ext.a = idx;
@@ -188,7 +190,7 @@ PlayingId EngineImpl::startContactVoice(const ImpactSoundRule& rule, const Physi
         freeExciters.push_back(idx);
         return {};
     }
-    const auto emitter = owner->createEmitter({ev.worldPos, {}, {}});
+    const auto emitter = owner->createEmitter({.position = ev.worldPos});
     VoiceDesc d;
     d.procedural = {ProceduralKind::contact, 0, 1};
     d.bus = rule.bus;
@@ -266,8 +268,8 @@ Status AudioEngine::setAcousticPortals(std::span<const AcousticRoomInfo> rooms, 
         for (const auto& i : rooms) {
             cydsp::AcousticRoom room;
             room.id = i.roomId;
-            room.volumeCubicMetres = i.volumeCubicMetres;
-            room.surfaceSquareMetres = i.surfaceSquareMetres;
+            room.volumeCubicMetres = cubicMetresForDsp(i.volume);
+            room.surfaceSquareMetres = squareMetresForDsp(i.surfaceArea);
             room.meanAbsorption = i.meanAbsorption;
             r.push_back(room);
         }
@@ -276,7 +278,7 @@ Status AudioEngine::setAcousticPortals(std::span<const AcousticRoomInfo> rooms, 
             portal.id = i.id;
             portal.roomA = i.roomA;
             portal.roomB = i.roomB;
-            portal.lengthMetres = i.lengthMetres;
+            portal.lengthMetres = metresForDsp(i.length);
             portal.opening = i.opening;
             portal.bandGains = i.bandGains;
             portal.medium = impl_->air;
@@ -397,7 +399,7 @@ Status AudioEngine::onContact(const ContactImpactEvent& ev) noexcept {
             result = Status::capacity_exceeded;
     }
     if (rule->cue.valid() && e.catalog && e.catalog->cue(rule->cue)) {
-        const auto emitter = createEmitter({ev.worldPos, {}, {}});
+        const auto emitter = createEmitter({.position = ev.worldPos});
         const auto inst = e.createInstance(e.catalog, emitter);
         if (auto* i = e.instanceFor(inst)) {
             i->rtpcs[0] = {physicsImpulseRtpc, ev.impulse};

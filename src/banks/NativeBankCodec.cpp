@@ -1,5 +1,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien. SPDX-License-Identifier: MIT
-// ".cybank" v1 — self-contained little-endian sectioned binary format.
+// ".cybank" format 2 — self-contained little-endian sectioned binary format.
+// Format 2 (CyPhonyr 0.2): distances in centimetres (CUES: Attenuation min/max distance).
+// Format 1 (CyPhonyr 0.1, metres) is refused with a message; there is no compatibility reader.
 //
 //   Header (24 B): magic "CYBANK\x1A\n" | u32 formatVersion | u32 sectionCount
 //                  | u32 tableCrc | u32 reserved
@@ -143,6 +145,7 @@ RtpcCurve readCurve(Reader& r) {
     }
     return c;
 }
+// Format 2: distances in cm.
 void writeAttenuation(Writer& w, const Attenuation& a) {
     w.u8(std::uint8_t(a.curve));
     w.f32(a.minDistance);
@@ -452,16 +455,31 @@ Status NativeBankCodec::encode(const SoundBankData& bank, std::vector<std::byte>
     }
 }
 
+BankFormatCheck NativeBankCodec::checkHeader(std::span<const std::byte> in) noexcept {
+    if (in.size() < headerSize || std::memcmp(in.data(), magic, sizeof(magic)) != 0)
+        return {Status::format_error, 0, "not a .cybank file (bad magic or truncated header)"};
+    Reader h{in, sizeof(magic)};
+    const auto version = h.u32();
+    if (version == formatVersion)
+        return {Status::ok, version, ""};
+    if (version == 1)
+        return {Status::version_mismatch, version,
+                ".cybank format 1 (CyPhonyr 0.1, distances in metres) is no longer read: rebuild the bank "
+                "with CyPhonyr 0.2 or later (format 2, distances in centimetres)"};
+    if (version > formatVersion)
+        return {Status::version_mismatch, version,
+                ".cybank written by a newer CyPhonyr (format above 2): update CyPhonyr to read it"};
+    return {Status::format_error, version, ".cybank header with an invalid format version (0)"};
+}
+
 Status NativeBankCodec::decode(std::span<const std::byte> in, SoundBankData& out, const CompressorRegistry& compressors) {
     try {
-        if (in.size() < headerSize || std::memcmp(in.data(), magic, sizeof(magic)) != 0)
-            return Status::format_error;
+        if (const auto check = checkHeader(in); check.status != Status::ok)
+            return check.status;
         Reader h{in, sizeof(magic)};
-        const auto version = h.u32();
+        (void)h.u32(); // format version (checked above)
         const auto count = h.u32();
         const auto tableCrc = h.u32();
-        if (version > formatVersion || version == 0)
-            return Status::version_mismatch;
         if (count > (in.size() - headerSize) / entrySize)
             return Status::format_error;
         const auto tableBytes = in.subspan(headerSize, entrySize * count);

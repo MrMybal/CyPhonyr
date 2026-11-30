@@ -1,6 +1,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien. SPDX-License-Identifier: MIT
 #include "cyphonyr/banks/StreamManager.h"
 #include <cydsp/processors/Resampler.h>
+#include <cyskalyr/core/Scalar.h>
 #include <algorithm>
 #include <chrono>
 #include <new>
@@ -253,7 +254,7 @@ bool StreamManager::readResampled(std::uint32_t slot, float* const* out, std::si
     if (slot >= slots_.size() || frames > maxBlock_ || slots_[slot]->state.load(std::memory_order_acquire) != slotActive)
         return read(slot, out, channels, frames); // zero-fills and reports the end
     auto& s = *slots_[slot];
-    ratio = std::clamp(ratio, minimumRatio, maximumRatio);
+    ratio = cyskalyr::clamp(ratio, minimumRatio, maximumRatio);
     if (!s.resampling) {
         s.resampler.reset();
         (void)s.resampler.setRatio(ratio, 0);
@@ -307,7 +308,7 @@ bool StreamManager::skip(std::uint32_t slot, std::size_t frames, double ratio) n
     if (s.state.load(std::memory_order_acquire) != slotActive)
         return false;
     s.resampling = false;
-    s.skipAccumulator += double(frames) * std::clamp(ratio, minimumRatio, maximumRatio);
+    s.skipAccumulator += double(frames) * cyskalyr::clamp(ratio, minimumRatio, maximumRatio);
     const auto whole = std::size_t(s.skipAccumulator);
     s.skipAccumulator -= double(whole);
     const std::uint64_t c = s.consumed.load(std::memory_order_relaxed);

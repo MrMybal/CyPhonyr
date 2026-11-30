@@ -2,14 +2,15 @@
 #pragma once
 #include "cyphonyr/core/CommandQueue.h"
 #include "cyphonyr/engine/AudioEngine.h"
+#include "core/Geometry.h"
 #include "engine/Commands.h"
+#include "engine/Propagation.h"
 #include "engine/SoundAsset.h"
 #include "mixer/MixerGraph.h"
 #include "music/MusicPlayer.h"
 #include "spatial/Exciters.h"
 #include "spatial/SpatialRenderer.h"
 #include <cydsp/spatial/AcousticRooms.h>
-#include <cydsp/spatial/Doppler.h>
 #include "cyphonyr/events/EventRegistry.h"
 #include "cyphonyr/events/PlayingInstance.h"
 #include <cydsp/analysis/LevelMeter.h>
@@ -18,6 +19,7 @@
 #include <cydsp/processors/Generators.h>
 #include <cydsp/processors/TptFilter.h>
 #include <cydsp/synthesis/SampleData.h>
+#include <cysokl/types/Random.h>
 #include <array>
 #include <atomic>
 #include <memory>
@@ -85,6 +87,7 @@ struct GameEmitter {
 };
 enum class PhysState : std::uint8_t { virtualVoice, physical, demoting };
 struct GameVoice {
+    EmitterState lastEmitter; // first: the most aligned member (no padding)
     bool alive = false, stopping = false;
     std::uint32_t generation = 0;
     VoiceDesc desc;
@@ -95,11 +98,10 @@ struct GameVoice {
     float baseGain = 1, pitchRatio = 1;
     PhysState state = PhysState::virtualVoice;
     std::uint32_t slot = noSlot;
-    EmitterState lastEmitter;
-    RelativeGeometry geometry;
+    Geometry geometry;
     float distanceGain = 1, occlusionGain = 1, audibility = 0, score = 0;
     float sentGain = -1, sentPitch = -1;
-    Vec3f sentLocal{1e30f, 0, 0};
+    Vec3 sentLocal{1e30f, 0, 0};
     float lowpassHz = 0, sentLowpass = 0, sendDb = -144;
     std::uint32_t denseIndex = 0;
     std::uint32_t instance = noSlot; // owning playing instance (events), noSlot if none
@@ -144,13 +146,13 @@ struct AudioVoice {
     std::uint32_t soundSlot = noSlot;
     ProceduralDesc procedural;
     double position = 0; // source frames (sample voices) or cycles (procedural sine)
-    std::uint64_t noise = 1;
+    cysokl::Pcg32 noise{1}; // reseeded per voice at start
     std::uint16_t bus = 0;
     std::uint8_t flags = 0;
     LinearRamp gain, pitch, send;
     float lowpassHz = 0;
     float stopGain = 1, stopStep = 0;
-    Vec3f local{1, 0, 0}, localVelocity{};
+    Vec3 local{1, 0, 0}, localVelocity{};
     std::uint32_t slot = noSlot;
     SlotPhase phase = SlotPhase::none;
     LinearRamp slotGain;
@@ -179,6 +181,8 @@ struct TelemetryCounters {
 
 namespace cyphonyr {
 struct EngineImpl {
+    // Game thread, first: the most aligned member (Quat inside, no padding).
+    std::array<ListenerState, maxListeners> listeners{};
     AudioEngine* owner = nullptr;
     EngineConfig config;
     std::size_t channels = 2;
@@ -193,7 +197,6 @@ struct EngineImpl {
     std::vector<detail::GameSound> sounds;
     std::unordered_map<std::uint64_t, std::uint32_t> soundIndex;
     std::vector<std::uint32_t> freeSoundSlots;
-    std::array<ListenerState, maxListeners> listeners{};
     std::vector<detail::GameEmitter> emitters;
     std::vector<std::uint32_t> freeEmitters;
     GenerationalPool<PlayingTag> voicePool;
@@ -219,7 +222,7 @@ struct EngineImpl {
     std::vector<std::uint32_t> denseInstances;
     std::vector<ResolvedLeaf> scratchLeaves;
     // spatial / acoustics (game side)
-    cydsp::DopplerPlan doppler;
+    detail::DopplerModel doppler;
     cydsp::AcousticMedium air;
     IAcousticGeometryProvider* provider = nullptr;
     cydsp::AcousticPortalGraph portals;
@@ -240,7 +243,7 @@ struct EngineImpl {
     struct Slide {
         PlayingId voice;
         std::uint32_t exciter = detail::noSlot;
-        float normalForce = 0, speed = 0;
+        float normalForce = 0, speed = 0; // kg.cm/s^2, cm/s
         bool rolling = false, dirty = false;
         double lastSeen = 0;
     };
@@ -290,8 +293,7 @@ struct EngineImpl {
     }
     [[nodiscard]] detail::GameVoice* voiceFor(PlayingId) noexcept;
     [[nodiscard]] const detail::GameVoice* voiceFor(PlayingId) const noexcept;
-    [[nodiscard]] RelativeGeometry geometryFor(const EmitterState&) const noexcept;
-    [[nodiscard]] float distanceGainFor(const Attenuation&, float distance) const noexcept;
+    [[nodiscard]] detail::Geometry geometryFor(const EmitterState&) const noexcept;
     void refreshVoice(detail::GameVoice&) noexcept;
     PlayingId startVoice(const VoiceDesc&, Status&) noexcept;
     void stopVoiceInternal(std::uint32_t index, std::uint32_t fadeFrames) noexcept;

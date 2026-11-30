@@ -20,6 +20,7 @@ class ExciterPool {
     Status prepare(double sampleRate, std::size_t blockFrames, std::size_t count);
     // ---- audio thread ----
     void setup(std::uint32_t index, const ExciterSetup&) noexcept;
+    // normalForce in kg.cm/s^2, velocity in cm/s (converted to SI for CyDSP).
     void contact(std::uint32_t index, double normalForce, double velocity, bool rolling) noexcept;
     void release(std::uint32_t index) noexcept;
     // Renders `n` mono frames; returns true once the exciter is silent and released.

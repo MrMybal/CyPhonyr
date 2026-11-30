@@ -3,6 +3,7 @@
 // deterministic offline rendering without any sound card.
 #include "TestHarness.h"
 #include "cyphonyr/CyPhonyr.h"
+#include <cyskalyr/lwc/WorldCoords.h>
 #include <cstring>
 #include <thread>
 using namespace cyphonyr;
@@ -10,7 +11,7 @@ using namespace cyphonyr::test;
 
 CY_TEST(versionIsConsistent) {
     static_assert(versionMajor == CYPHONYR_VERSION_MAJOR);
-    CY_CHECK(std::strcmp(versionString, "0.1.1") == 0);
+    CY_CHECK(std::strcmp(versionString, "0.2.0") == 0);
 }
 
 CY_TEST(idsAreStableAndTyped) {
@@ -47,25 +48,25 @@ CY_TEST(handlesAreGenerational) {
 }
 
 CY_TEST(lwcRelativePrecision) {
-    // 10^8 km from the origin: world coordinates in double, relative offset narrowed to float.
-    const double far = 1e11;
-    const WorldPos listener{far, -far, far * .5};
-    const WorldPos emitter = listener + WorldPos{1.25, -0.0005, 2.0};
-    const Vec3f rel = toRelative(emitter, listener);
-    CY_CHECK_NEAR(rel.x, 1.25, 1e-4);
-    CY_CHECK_NEAR(rel.y, -0.0005, 1e-4); // sub-millimetre
-    CY_CHECK_NEAR(rel.z, 2.0, 1e-4);
+    // 10^8 km from the origin (10^13 cm): world coordinates in double, relative offset in float.
+    const double far = 1e13;
+    const cyskalyr::DVec3 listener{far, -far, far * .5};
+    const cyskalyr::DVec3 emitter = listener + cyskalyr::DVec3{125, -0.05, 200};
+    const cyskalyr::Vec3 rel = cyskalyr::toCameraRelative(emitter, listener);
+    CY_CHECK_NEAR(rel.x, 125, 1e-2);
+    CY_CHECK_NEAR(rel.y, -0.05, 1e-2); // sub-millimetre
+    CY_CHECK_NEAR(rel.z, 200, 1e-2);
     // The naive float path is visibly wrong at that distance.
     const float naive = float(emitter.x) - float(listener.x);
-    CY_CHECK(std::fabs(naive - 1.25f) > 1.0f);
+    CY_CHECK(std::fabs(naive - 125.f) > 100.0f);
 }
 
 CY_TEST(quaternionRotation) {
-    const Quatf yaw90 = yawRotation(3.14159265f * .5f);
-    const Vec3f v = rotate(yaw90, {1, 0, 0}); // forward -> left
+    const auto yaw90 = cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3::up(), 3.14159265f * .5f);
+    const auto v = cyskalyr::rotate(yaw90, cyskalyr::Vec3::forward()); // a positive yaw turns right
     CY_CHECK_NEAR(v.x, 0, 1e-6);
     CY_CHECK_NEAR(v.y, 1, 1e-6);
-    const Vec3f back = rotate(conjugate(yaw90), v);
+    const auto back = cyskalyr::rotate(cyskalyr::conjugate(yaw90), v);
     CY_CHECK_NEAR(back.x, 1, 1e-6);
     CY_CHECK_NEAR(dbToGain(-6.0206f), .5f, 1e-4);
     CY_CHECK_NEAR(gainToDb(.5f), -6.0206f, 1e-3);

@@ -2,7 +2,6 @@
 // Game thread: streamed sounds and SoundBank loading/unloading.
 #include "engine/EngineImpl.h"
 #include <algorithm>
-#include <cmath>
 #include <new>
 namespace cyphonyr {
 using namespace detail;
