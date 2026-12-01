@@ -1,5 +1,36 @@
 # CyPhonyr versions
 
+## 0.2.0 — 2026-12-01
+
+Port onto CySkalyr, Cyngine's shared math library. **Breaking**: see the
+[migration guide](docs/MigrationTo0.2.md).
+
+* One frame and one unit for every Cyngine library: +X forward, **+Y right**, +Z up,
+  left-handed, **1 unit = 1 cm** (0.1: +Y left, right-handed, metres). Physics quantities
+  in units derived from the centimetre (impulse kg.cm/s, force kg.cm/s²): the
+  `physics_impulse` RTPC is 100 times its former value. The only conversion is internal, at
+  the CyDSP boundary.
+* CySkalyr's types in the public API: `cyskalyr::DVec3` for world positions, `Vec3`, `Quat`.
+  `WorldPos`, `Vec3f`, `Quatf`, `yawRotation` and their helpers are removed, without
+  aliases. `AcousticRoomInfo::volume` / `surfaceArea` and `AcousticPortalDesc::length`
+  replace the members named after metres. `ListenerState` / `EmitterState` list their
+  members from the most aligned (use designated initialisers).
+* `.cybank` format 2 (distances in cm). Format 1 is refused with `version_mismatch`;
+  `NativeBankCodec::checkHeader()` says why.
+* Exact by default: gains, distance attenuation, Doppler, voice scoring, tempo maps and
+  sample quantisation use CySkalyr's exact functions and saturating `roundToI64` family —
+  the same voices are selected and the same bits rendered on every platform and compiler
+  (except CyDSP's binaural filters). Random cue picks and procedural noise use
+  `cysokl::Pcg32`: with the same seed, Random nodes pick differently from 0.1.
+* `update()` with 2 000 emitters: 253 µs p50, against 294 µs in 0.1.1 (bus gains cached,
+  priority weights tabulated at compile time); rendering within +1.2 % of 0.1.1.
+* Requires CySkalyr 0.7+ (validated with 0.8.0) and CySokl 0.2+, linked PUBLIC.
+* Validation: `scripts/validate.py --toolchain msvc|clang-cl|gcc|clang|android`, `--asan`
+  (AddressSanitizer, plus UBSan with clang-cl, GCC and Clang), `--shared`; Android arm64 is
+  cross-compiled and linked. `scripts/deps.py` builds CySokl and CySkalyr from their last
+  commit for every variant. New suites `CySkalyrLink` and `FrameBoundaryRegression` (10 in
+  all).
+
 ## 0.1.1 — 2026-11-28
 
 * Linux x64 validated (Ubuntu 24.04, GCC 13, `-Wall -Wextra -Wpedantic`): 8/8 suites, 0 warning.
@@ -43,7 +74,7 @@ First complete implementation of the architecture plan (milestones 0 → 5).
 
 ## Known limitations and issue tracking
 
-CyPhonyr is distributed as development sources. Windows x64/MSVC and Linux x64/GCC are the established targets; macOS, Android and Clang remain unvalidated for 0.1.1. Real hardware playback needs device-specific testing.
+CyPhonyr is distributed as development sources. Windows x64 (MSVC, clang-cl) and Linux x64 (GCC, Clang) are validated, also under sanitizers; Android arm64 is built but its tests are not run on a device; macOS is not built. Real hardware playback needs device-specific testing.
 
 * Worker-designed NeuralHRTF is asynchronous and not bit-reproducible. Use analytic HRTF or synchronous design for reproducible offline captures, accounting for render cost.
 * Spatial voices downmix stereo assets to mono; early reflections are panned rather than HRTF-rendered.

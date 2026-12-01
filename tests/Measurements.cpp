@@ -9,6 +9,7 @@
 #include <fstream>
 #include <iterator>
 #include <vector>
+#include <cyskalyr/core/Constants.h>
 using namespace cyphonyr;
 using namespace cyphonyr::test;
 
@@ -88,7 +89,7 @@ void run(const Scenario& sc, int blocks) {
     std::vector<EmitterHandle> emitters;
     std::vector<double> radii;
     auto spawn = [&](double rmin, double rmax) {
-        const double r = rmin + rng.next() * (rmax - rmin), a = rng.next() * 6.283185307179586;
+        const double r = rmin + rng.next() * (rmax - rmin), a = rng.next() * cyskalyr::Constants<double>::twoPi;
         radii.push_back(r);
         emitters.push_back(engine.createEmitter(
             {.position = {r * cyskalyr::cos(a), -r * cyskalyr::sin(a), rng.next() * 400 - 200}, .velocity = {100, 0, 0}}));
@@ -112,7 +113,7 @@ void run(const Scenario& sc, int blocks) {
         for (int k = 0; k < 4; ++k) { // moving sources (same distance ring, new direction)
             const auto idx = std::size_t(rng.next() * double(emitters.size()));
             const auto p = radii[idx];
-            const double a = rng.next() * 6.283185307179586;
+            const double a = rng.next() * cyskalyr::Constants<double>::twoPi;
             (void)engine.setEmitterPosition(emitters[idx], {p * cyskalyr::cos(a), -p * cyskalyr::sin(a), 0});
         }
         (void)engine.setListener(0, {.orientation = yaw(-float(b) * .01f)});

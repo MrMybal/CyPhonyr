@@ -6,7 +6,7 @@
 #include "cyphonyr/CyPhonyr.h"
 #include "cyphonyr/device/AudioDeviceHost.h"
 #include <chrono>
-#include <cmath>
+#include <cyskalyr/core/Math.h>
 #include <cstdio>
 #include <cstring>
 #include <thread>

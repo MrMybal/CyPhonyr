@@ -5,6 +5,7 @@
 #include <cyskalyr/random/Distributions.h>
 #include <algorithm>
 #include <new>
+#include <cyskalyr/core/Constants.h>
 namespace cyphonyr {
 namespace {
 Status checkAcyclic(const CueDesc& d, std::uint32_t node, std::uint32_t depth) {
@@ -233,7 +234,7 @@ Status CueState::walk(const CueDesc& d, const CueContext& ctx, std::uint32_t ind
 }
 
 float CueState::blendWeight(const BlendRange& r, float x) noexcept {
-    constexpr float halfPi = 1.57079632679f;
+    constexpr float halfPi = cyskalyr::kHalfPi;
     if (x < r.start || x > r.end)
         return 0;
     if (x < r.fullStart)

@@ -6,6 +6,7 @@
 #include <cyskalyr/random/Distributions.h>
 #include <algorithm>
 #include <chrono>
+#include <cyskalyr/core/Constants.h>
 namespace cyphonyr {
 using namespace detail;
 
@@ -356,7 +357,7 @@ void EngineImpl::renderPhysical(AudioVoice& v, std::uint32_t, std::size_t n) noe
             // (v.position, the voice clock) stays exact. The exact sine would cost ~240 us per
             // 64 voices x 256 frames, 4.5 % of the audio budget.
             for (std::size_t i = 0; i < n; ++i) {
-                z[i] = amp * float(cyskalyr::fast::sin(6.283185307179586 * ph));
+                z[i] = amp * float(cyskalyr::fast::sin(cyskalyr::Constants<double>::twoPi * ph));
                 ph += inc;
                 if (ph >= 1)
                     ph -= 1;

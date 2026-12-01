@@ -122,14 +122,14 @@ CY_TEST(binauralHrtfLevelAndTimeDifferences) {
     s.runUntil(1.0);
     CY_CHECK(engine.voiceSpatialMode(id) == SpatialMode::hrtf);
     CY_CHECK(engine.telemetry().hrtfVoices == 1);
-    const double ild = toDb(std::sqrt(channelEnergy(s, 0, .2, 1) / channelEnergy(s, 1, .2, 1)));
+    const double ild = toDb(cyskalyr::sqrt(channelEnergy(s, 0, .2, 1) / channelEnergy(s, 1, .2, 1)));
     CY_CHECK(ild > 3); // left ear louder
     const int lag = bestLag(s.channel(0, .2, .6), s.channel(1, .2, .6), 48);
     CY_CHECK(lag >= 10 && lag <= 40); // right ear later by ~0.2-0.8 ms
     CY_CHECK_OK(engine.setEmitterPosition(left, {0, 200, 0}));
     Session r(engine, 1.0);
     r.runUntil(1.0);
-    CY_CHECK(toDb(std::sqrt(channelEnergy(r, 1, .2, 1) / channelEnergy(r, 0, .2, 1))) > 3);
+    CY_CHECK(toDb(cyskalyr::sqrt(channelEnergy(r, 1, .2, 1) / channelEnergy(r, 0, .2, 1))) > 3);
 }
 
 CY_TEST(dopplerShiftMatchesTheory) {
@@ -161,12 +161,12 @@ CY_TEST(vbapSurroundRouting) {
     CY_CHECK(engine.voiceSpatialMode(id) == SpatialMode::vbap);
     const double l = channelEnergy(s, 0, .1, .3);
     for (std::size_t ch = 1; ch < 6; ++ch)
-        CY_CHECK(toDb(std::sqrt(channelEnergy(s, ch, .1, .3) / l)) < -20);
+        CY_CHECK(toDb(cyskalyr::sqrt(channelEnergy(s, ch, .1, .3) / l)) < -20);
     CY_CHECK_OK(engine.setEmitterPosition(e, {500 * cyskalyr::cos(1.9199), 500 * cyskalyr::sin(1.9199), 0})); // 110 deg right
     s.runUntil(.6);
     const double rs = channelEnergy(s, 5, .45, .6);
     for (std::size_t ch = 0; ch < 5; ++ch)
-        CY_CHECK(toDb(std::sqrt(channelEnergy(s, ch, .45, .6) / rs)) < -20);
+        CY_CHECK(toDb(cyskalyr::sqrt(channelEnergy(s, ch, .45, .6) / rs)) < -20);
     CY_CHECK(channelEnergy(s, 3, 0, .6) == 0); // LFE untouched
 }
 
@@ -190,7 +190,7 @@ CY_TEST(hoaFarFieldAndHrtfNearField) {
     CY_CHECK(engine.voiceSpatialMode(farV) == SpatialMode::hoa);
     const auto t = engine.telemetry();
     CY_CHECK(t.hoaVoices == 1 && t.hrtfVoices == 1);
-    CY_CHECK(toDb(std::sqrt(channelEnergy(s, 0, .3, 1) / channelEnergy(s, 1, .3, 1))) > 2); // still left
+    CY_CHECK(toDb(cyskalyr::sqrt(channelEnergy(s, 0, .3, 1) / channelEnergy(s, 1, .3, 1))) > 2); // still left
     // Moving inside the HOA radius switches back to HRTF (crossfaded, no click).
     CY_CHECK_OK(engine.setEmitterPosition(farE, {0, -1000, 0}));
     Session s2(engine, .5);
@@ -218,7 +218,7 @@ CY_TEST(neuralHrtfWhenAModelIsSupplied) {
     s.runUntil(1.0);
     CY_CHECK(engine.voiceSpatialMode(id) == SpatialMode::neuralHrtf);
     CY_CHECK(engine.telemetry().neuralVoices == 1);
-    CY_CHECK(toDb(std::sqrt(channelEnergy(s, 0, .2, 1) / channelEnergy(s, 1, .2, 1))) > 3);
+    CY_CHECK(toDb(cyskalyr::sqrt(channelEnergy(s, 0, .2, 1) / channelEnergy(s, 1, .2, 1))) > 3);
 #else
     std::printf("    no NeuralHRTF model available at configure time: skipped\n");
 #endif
@@ -315,7 +315,7 @@ CY_TEST(roomSizeDrivesTheReverb) {
     const auto [hall, hallDecay] = tail(8e9, 2.4e7, .08);  // 8000 m^3, 2400 m^2
     const auto [closet, closetDecay] = tail(2e7, 4.5e5, .6); // 20 m^3, 45 m^2
     CY_CHECK(hallDecay > 2 * closetDecay);
-    CY_CHECK(toDb(std::sqrt(hall / std::max(closet, 1e-30))) > 10);
+    CY_CHECK(toDb(cyskalyr::sqrt(hall / std::max(closet, 1e-30))) > 10);
 }
 
 CY_TEST(portalsTransferBetweenRooms) {
@@ -355,15 +355,15 @@ CY_TEST(earlyReflectionArrivesAtTheImageSourceDelay) {
     const auto out = s.recording.block().channel(0);
     std::size_t direct = 0;
     for (std::size_t i = 0; i < 30000; ++i)
-        if (std::fabs(out[i]) > std::fabs(out[direct]))
+        if (cyskalyr::abs(out[i]) > cyskalyr::abs(out[direct]))
             direct = i;
     std::size_t echo = direct + 480;
     for (std::size_t i = direct + 480; i < direct + 4800; ++i)
-        if (std::fabs(out[i]) > std::fabs(out[echo]))
+        if (cyskalyr::abs(out[i]) > cyskalyr::abs(out[echo]))
             echo = i;
-    const double expected = (std::sqrt(200.0 * 200.0 + 1358.33 * 1358.33) - 200.0) / 34300.0 * 48000.0;
+    const double expected = (cyskalyr::sqrt(200.0 * 200.0 + 1358.33 * 1358.33) - 200.0) / 34300.0 * 48000.0;
     CY_CHECK_NEAR(double(echo - direct), expected, 48);  // within 1 ms
-    CY_CHECK(std::fabs(out[echo]) > 1e-4);
+    CY_CHECK(cyskalyr::abs(out[echo]) > 1e-4);
 }
 
 namespace {

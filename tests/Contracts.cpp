@@ -6,6 +6,7 @@
 #include <cyskalyr/lwc/WorldCoords.h>
 #include <cstring>
 #include <thread>
+#include <cyskalyr/core/Constants.h>
 using namespace cyphonyr;
 using namespace cyphonyr::test;
 
@@ -58,11 +59,11 @@ CY_TEST(lwcRelativePrecision) {
     CY_CHECK_NEAR(rel.z, 200, 1e-2);
     // The naive float path is visibly wrong at that distance.
     const float naive = float(emitter.x) - float(listener.x);
-    CY_CHECK(std::fabs(naive - 125.f) > 100.0f);
+    CY_CHECK(cyskalyr::abs(naive - 125.f) > 100.0f);
 }
 
 CY_TEST(quaternionRotation) {
-    const auto yaw90 = cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3::up(), 3.14159265f * .5f);
+    const auto yaw90 = cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3::up(), cyskalyr::kHalfPi);
     const auto v = cyskalyr::rotate(yaw90, cyskalyr::Vec3::forward()); // a positive yaw turns right
     CY_CHECK_NEAR(v.x, 0, 1e-6);
     CY_CHECK_NEAR(v.y, 1, 1e-6);
@@ -162,7 +163,7 @@ CY_TEST(offlineTestToneWithoutSoundCard) {
     CY_CHECK_OK(engine.renderOffline(out, frames));
     CY_CHECK(engine.renderedFrames() == frames);
     const auto steady = span(out, 0, 4800, frames - 4800);
-    CY_CHECK_NEAR(rms(steady), .5 / std::sqrt(2.0), 2e-3);
+    CY_CHECK_NEAR(rms(steady), .5 / cyskalyr::sqrt(2.0), 2e-3);
     CY_CHECK_NEAR(zeroCrossingHz(steady, 48000), 1000, 2);
     // Fade-in: no click on the first samples.
     CY_CHECK(maxStep(span(out, 0, 0, 480)) < .07);

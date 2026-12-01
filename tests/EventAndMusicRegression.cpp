@@ -50,7 +50,7 @@ CY_TEST(parameterPrecedenceAndSmoothing) {
     CY_CHECK_NEAR(p.globalTarget(rpm), 1, 0);
     CY_CHECK_NEAR(p.value(rpm), .25, 0);
     p.advance(.1); // one time constant
-    CY_CHECK_NEAR(p.value(rpm), 1 - .75 * std::exp(-1.0), 1e-4);
+    CY_CHECK_NEAR(p.value(rpm), 1 - .75 * cyskalyr::exp(-1.0), 1e-4);
     const EmitterHandle e{7, 1};
     CY_CHECK_OK(p.setForEmitter(e, rpm, .1f));
     CY_CHECK_NEAR(p.value(rpm, e), .1, 1e-7);
@@ -276,8 +276,8 @@ CY_TEST(blendCrossfadeFollowsSmoothedRtpc) {
 }
 
 CY_TEST(equalPowerBlendAtCrossover) {
-    CY_CHECK_NEAR(CueState::blendWeight({0, 0, .4f, .6f}, .5f), std::sqrt(.5), 1e-5);
-    CY_CHECK_NEAR(CueState::blendWeight({.4f, .6f, 1, 1}, .5f), std::sqrt(.5), 1e-5);
+    CY_CHECK_NEAR(CueState::blendWeight({0, 0, .4f, .6f}, .5f), cyskalyr::sqrt(.5), 1e-5);
+    CY_CHECK_NEAR(CueState::blendWeight({.4f, .6f, 1, 1}, .5f), cyskalyr::sqrt(.5), 1e-5);
     CY_CHECK_NEAR(CueState::blendWeight({.4f, .6f, 1, 1}, .3f), 0, 0);
     CY_CHECK_NEAR(CueState::blendWeight({0, 0, 1, 1}, 0), 1, 0);
 }
@@ -343,7 +343,7 @@ CY_TEST(tempoMapIsSampleExact) {
     CY_CHECK(t.barBeatAt(95999).bar == 0 && t.barBeatAt(95999).beat == 3);
     TempoMap odd;
     CY_CHECK_OK(odd.prepare(44100, 128, 4));
-    CY_CHECK(odd.frameAtBeat(100000) == std::uint64_t(std::llround(100000.0 * 60 * 44100 / 128))); // no drift
+    CY_CHECK(odd.frameAtBeat(100000) == std::uint64_t(cyskalyr::roundToI64(100000.0 * 60 * 44100 / 128))); // no drift
     const TempoSegment segs[] = {{0, 120, 4}, {8, 60, 3}};
     TempoMap change;
     CY_CHECK_OK(change.prepare(48000, segs));

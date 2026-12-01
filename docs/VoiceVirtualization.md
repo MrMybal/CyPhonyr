@@ -9,8 +9,11 @@ consumption), so a promotion resumes exactly where the sound would be.
 
 ## Scoring (game thread, every `update`)
 
-`audibility = voiceGain × busGain × distanceGain(LWC relative distance, cydsp::distanceGain)
-× occlusionGain`, `score = audibility × 2^((priority − 128)/16)`. Voices under
+`audibility = voiceGain × busGain × distanceGain(LWC relative distance in cm,
+detail::distanceGain) × occlusionGain`, `score = audibility × 2^((priority − 128)/16)`
+(a 256-entry table built at compile time with `cyskalyr::exp2`; the bus gains are cached and
+refreshed by `setBusVolume`). Every term uses CySkalyr's exact functions, so the same scene
+selects the same physical voices on every platform. Voices under
 `VirtualizerConfig::inaudibleThresholdDb` (−70 dB) never take a slot. `VoiceSelector`
 picks the best `maxPhysicalVoices` with `nth_element` (deterministic tie-break by index);
 physical voices get a ×1.25 hysteresis bonus.

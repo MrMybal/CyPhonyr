@@ -20,7 +20,7 @@ struct DiffractionEdge {
     // Thin-screen geometry (cydsp::DiffractionPath): distances via the edge and the signed
     // clearance (positive = listener in the geometrical shadow). cm.
     float sourceToEdge = 100, edgeToListener = 100, edgeOffset = 0;
-    float openingWidth = 0;
+    float openingWidth = 0; // cm
 };
 struct OcclusionResult {
     bool blocked = false;

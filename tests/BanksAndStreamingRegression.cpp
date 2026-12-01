@@ -8,6 +8,7 @@
 #include <cstring>
 #include <filesystem>
 #include <thread>
+#include <cyskalyr/core/Constants.h>
 using namespace cyphonyr;
 using namespace cyphonyr::test;
 
@@ -318,7 +319,7 @@ bool outputIsRamp(const Session& s, std::size_t first, std::size_t count, std::s
     const auto l = s.recording.block().channel(0), r = s.recording.block().channel(1);
     for (std::size_t t = first; t < first + count; ++t) {
         const float e = rampValue(0, t - start);
-        if (std::fabs(l[t] - e) > tol || std::fabs(r[t] + e) > tol)
+        if (cyskalyr::abs(l[t] - e) > tol || cyskalyr::abs(r[t] + e) > tol)
             return false;
     }
     return true;
@@ -464,7 +465,7 @@ CY_TEST(resampledStreamsFollowRatePitchAndDoppler) {
         constexpr std::size_t frames = 441000; // 10 s at 44.1 kHz
         auto data = std::make_shared<std::vector<float>>(2 * frames);
         for (std::size_t i = 0; i < frames; ++i)
-            (*data)[i] = (*data)[frames + i] = float(cyskalyr::sin(6.283185307179586 * 1000.0 * double(i) / 44100.0)) * .3f;
+            (*data)[i] = (*data)[frames + i] = float(cyskalyr::sin(cyskalyr::Constants<double>::twoPi * 1000.0 * double(i) / 44100.0)) * .3f;
         (void)engine.registerStreamSound({SoundId{"tone"}, 44100, false, 0, 0}, 2, frames, [=] {
             return std::make_unique<MemoryStreamSource>(data, 2, frames, 44100);
         });

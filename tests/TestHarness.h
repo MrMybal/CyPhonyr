@@ -2,11 +2,13 @@
 // Minimal dependency-free test harness for the CyPhonyr offline regression executables.
 #pragma once
 #include <cydsp/core/AudioBuffer.h>
-#include <cmath>
+#include <cyskalyr/core/Math.h>
+#include <cyskalyr/core/Scalar.h>
 #include <cstdio>
 #include <cstdlib>
 #include <span>
 #include <vector>
+#include <cyskalyr/core/Constants.h>
 namespace cyphonyr::test {
 struct Case {
     const char* name;
@@ -53,12 +55,12 @@ inline double rms(std::span<const float> s) {
     double acc = 0;
     for (float v : s)
         acc += double(v) * v;
-    return std::sqrt(acc / double(s.size()));
+    return cyskalyr::sqrt(acc / double(s.size()));
 }
 inline double peak(std::span<const float> s) {
     double p = 0;
     for (float v : s)
-        p = std::fmax(p, std::fabs(double(v)));
+        p = cyskalyr::max(p, cyskalyr::abs(double(v)));
     return p;
 }
 inline double energy(std::span<const float> s) {
@@ -70,23 +72,23 @@ inline double energy(std::span<const float> s) {
 inline double maxStep(std::span<const float> s) {
     double m = 0;
     for (std::size_t i = 1; i < s.size(); ++i)
-        m = std::fmax(m, std::fabs(double(s[i]) - s[i - 1]));
+        m = cyskalyr::max(m, cyskalyr::abs(double(s[i]) - s[i - 1]));
     return m;
 }
 inline double toDb(double v) {
-    return v <= 1e-12 ? -240.0 : 20.0 * std::log10(v);
+    return v <= 1e-12 ? -240.0 : 20.0 * cyskalyr::log10(v);
 }
 // Goertzel magnitude (amplitude of a sinusoid at `hz`) over the span.
 inline double toneAmplitude(std::span<const float> s, double hz, double rate) {
-    const double w = 2.0 * 3.14159265358979323846 * hz / rate, k = 2.0 * std::cos(w);
+    const double w = cyskalyr::Constants<double>::twoPi * hz / rate, k = 2.0 * cyskalyr::cos(w);
     double s1 = 0, s2 = 0;
     for (float x : s) {
         const double s0 = x + k * s1 - s2;
         s2 = s1;
         s1 = s0;
     }
-    const double re = s1 - s2 * std::cos(w), im = s2 * std::sin(w);
-    return 2.0 * std::sqrt(re * re + im * im) / double(s.size());
+    const double re = s1 - s2 * cyskalyr::cos(w), im = s2 * cyskalyr::sin(w);
+    return 2.0 * cyskalyr::sqrt(re * re + im * im) / double(s.size());
 }
 inline std::span<const float> span(const cydsp::AudioBuffer<float>& b, std::size_t ch,
                                    std::size_t first, std::size_t count) {
@@ -106,7 +108,7 @@ inline std::span<const float> span(const cydsp::AudioBuffer<float>& b, std::size
 #define CY_CHECK_NEAR(a, b, eps)                                                                   \
     do {                                                                                           \
         const double cy_a_ = double(a), cy_b_ = double(b);                                         \
-        if (!(std::fabs(cy_a_ - cy_b_) <= double(eps))) {                                          \
+        if (!(cyskalyr::abs(cy_a_ - cy_b_) <= double(eps))) {                                          \
             std::printf("    values: %.9g vs %.9g (eps %.3g)\n", cy_a_, cy_b_, double(eps));      \
             ::cyphonyr::test::fail(__FILE__, __LINE__, #a " ~= " #b);                              \
         }                                                                                          \

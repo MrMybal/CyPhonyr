@@ -9,8 +9,8 @@
     <td width="400" align="center" valign="middle"><strong>CyPhonyr</strong><br><sub>C++20 game audio</sub></td>
     <td width="300" align="right" valign="top">
       <p><sub>Library license</sub><br><a href="LICENSE"><strong>MIT</strong></a></p>
-      <p><sub>Version</sub><br><a href="VERSION.md"><strong>0.1.1</strong></a><br><strong>IN DEVELOPMENT</strong></p>
-      <p><sub>Source distribution<br>Windows x64 · Linux x64</sub></p>
+      <p><sub>Version</sub><br><a href="VERSION.md"><strong>0.2.0</strong></a><br><strong>IN DEVELOPMENT</strong></p>
+      <p><sub>Source distribution<br>Windows x64 · Linux x64 · Android arm64</sub></p>
     </td>
   </tr>
 </table>
@@ -19,15 +19,15 @@
 
 A standalone 3D game audio engine for **Cyngine** and other C++20 applications. Static libraries for game and engine developers: gameplay events, voice virtualization, mixing, interactive music and large-world spatial audio.
 
-> **IN DEVELOPMENT · 0.1.1**
+> **IN DEVELOPMENT · 0.2.0**
 >
-> Integrate from source. The optional CyKive, CyFold and Cyphys bridges remain skeletons. See the [version notes and limitations](VERSION.md) and [issue tracker](https://github.com/MrMybal/CyPhonyr/issues).
+> Integrate from source. The optional CyKive, CyFold and Cyphys bridges remain skeletons. See the [version notes and limitations](VERSION.md) and [issue tracker](https://github.com/MrMybal/CyPhonyr/issues). Coming from 0.1: read the [migration guide](docs/MigrationTo0.2.md) (new frame, centimetres, CySkalyr types, `.cybank` format 2).
 
 ## About CyPhonyr
 
 Describe a sound once as a cue graph, expose it through an event, and drive its parameters from gameplay. The engine selects audible voices, mixes them through buses and snapshots, and synchronizes music transitions to exact sample boundaries. It can render through a hardware device or produce PCM offline without a sound card.
 
-World positions remain double precision until converted to listener-relative coordinates. Host geometry supplies acoustic paths and rooms; physics contacts can drive synthesized impacts and sliding. CyPhonyr runs independently of Cyngine, CyKive, CyFold and Cyphys.
+CyPhonyr shares Cyngine's frame, units and math types through CySkalyr: +X forward, +Y right, +Z up, left-handed, 1 unit = 1 cm, world positions as `cyskalyr::DVec3` (double precision) until converted to listener-relative coordinates. Gains, attenuation, Doppler and voice selection use CySkalyr's exact functions: the same scene selects the same voices on every platform, and renders the same bits everywhere except through CyDSP's binaural filters. Host geometry supplies acoustic paths and rooms; physics contacts can drive synthesized impacts and sliding. CyPhonyr runs independently of Cyngine, CyKive, CyFold and Cyphys.
 
 ## Features
 
@@ -42,12 +42,14 @@ World positions remain double precision until converted to listener-relative coo
 
 ## Installation
 
-Build from source with **CMake 3.24+**, a **C++20 compiler** and **Python 3** for the helper scripts. Windows presets target Visual Studio 2022; Linux presets use Ninja. Windows x64/MSVC and Linux x64/GCC are the established targets. macOS, Android and Clang remain unvalidated for this version.
+Build from source with **CMake 3.24+**, a **C++20 compiler** and **Python 3** for the helper scripts. Windows presets target Visual Studio 2022; Linux presets use Ninja. Validated: Windows x64 with MSVC and clang-cl, Linux x64 with GCC 13 and Clang 18, each also under AddressSanitizer (and UBSan with Clang and GCC). Android arm64 is cross-compiled and linked; its tests are not run on a device. macOS is not built.
 
 Install these dependencies first, or supply their source directories:
 
 | Dependency | Scope |
 | --- | --- |
+| CySkalyr 0.7+ · validated 0.8.0 | Required: Cyngine frame, units and math types (public) |
+| CySokl 0.2+ (through CySkalyr) | Required: reproducible random numbers |
 | [CyDSP](https://github.com/MrMybal/CyDSP) 0.4.x · development 0.4.6 | Required DSP kernels |
 | [CyAudioCore](https://github.com/MrMybal/CyAudioCore) 0.2.x · development 0.2.0 | Device and Files; plugins and plugin worker OFF |
 
@@ -66,27 +68,28 @@ Use `--preset linux-x64` on Linux. For arbitrary dependency checkouts, replace `
 <details>
 <summary>Local presets and validation</summary>
 
-The `windows-x64-local` and `linux-x64-local` presets expect CyDSP and CyAudioCore two directories above the CyPhonyr root. The Windows local preset enables tests, examples and measurements.
+The `windows-x64-local` and `linux-x64-local` presets expect CyDSP and CyAudioCore two directories above the CyPhonyr root, and CySokl and CySkalyr next to CyPhonyr. `scripts/deps.py` builds CySokl and CySkalyr from the last commit of those checkouts into `build/deps/`. The Windows local preset enables tests, examples and measurements.
 
 ```sh
 python scripts/build.py
 python scripts/validate.py --measure
+python scripts/validate.py --toolchain clang-cl --config RelWithDebInfo --asan
 ```
 
-See the [developer validation guide](docs/Validation.md) for regression suites and platform results. Android has a preset and `scripts/build_android.py`; target validation is still required.
+See the [developer validation guide](docs/Validation.md) for the toolchains, sanitizers, regression suites and platform results.
 
 </details>
 
 Consume the installed package by setting `CMAKE_PREFIX_PATH` to its prefix:
 
 ```cmake
-find_package(CyPhonyr 0.1 CONFIG REQUIRED)
+find_package(CyPhonyr 0.2 CONFIG REQUIRED)
 target_link_libraries(game PRIVATE CyPhonyr::CyPhonyr)
 ```
 
 | Target | Content |
 | --- | --- |
-| `CyPhonyr::Core` | Whole engine and offline rendering; CyDSP only |
+| `CyPhonyr::Core` | Whole engine and offline rendering; CySkalyr and CyDSP |
 | `CyPhonyr::Device` | Core plus device output and audio files |
 | `CyPhonyr::CyPhonyr` | Core plus Device when built |
 | `CyPhonyr::CyKive` / `CyFold` / `CyphysBridge` | Optional bridge skeletons, OFF by default |
@@ -101,6 +104,7 @@ CyPhonyr uses the [MIT license](LICENSE), copyright © 2026 MrMybal CyberAlien. 
 
 | Library · source | License · terms | Use / scope |
 | --- | --- | --- |
+| CySkalyr, CySokl | MIT | Required math, frame, units and random numbers |
 | [CyDSP](https://github.com/MrMybal/CyDSP) | [MIT](https://github.com/MrMybal/CyDSP/blob/main/LICENSE) and [component notices](https://github.com/MrMybal/CyDSP/tree/main/third_party/licenses) | Required engine DSP; adapted algorithms and optional SOFA components retain their notices |
 | [CyAudioCore](https://github.com/MrMybal/CyAudioCore) | [MIT](https://github.com/MrMybal/CyAudioCore/blob/main/LICENSE) and [component notices](https://github.com/MrMybal/CyAudioCore/tree/main/third_party/licenses) | Device/Files only; miniaudio uses MIT-0; CHOC codecs retain ISC, BSD-3-Clause and minimp3 public-domain terms |
 | [CyDoc 0.2.0](https://github.com/MrMybal/CyDoc) | [MIT](third_party/licenses/CyDoc.txt) | Offline documentation reader and generation; separate from engine runtime |
@@ -109,5 +113,5 @@ CyPhonyr uses the [MIT license](LICENSE), copyright © 2026 MrMybal CyberAlien. 
 ## References and links
 
 - [English manual](Documentation/Documentation.html#/en/overview) · [Manuel français](Documentation/Documentation.html#/fr/overview).
-- [Version notes](VERSION.md) · [Integration contract](docs/ConsumerHandoff.md) · [Architecture](docs/Architecture.md).
+- [Version notes](VERSION.md) · [Integration contract](docs/ConsumerHandoff.md) · [Migrating from 0.1](docs/MigrationTo0.2.md) · [Architecture](docs/Architecture.md).
 - [Source repository](https://github.com/MrMybal/CyPhonyr) · [Issue tracker](https://github.com/MrMybal/CyPhonyr/issues).

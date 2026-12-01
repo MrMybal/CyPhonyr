@@ -4,7 +4,7 @@ title: Repères de l'API publique
 description: Retrouver en-têtes, points d'entrée et contrats d'erreur.
 section: Manuel
 order: 9
-sourceRevision: 1
+sourceRevision: 2
 parent: overview
 ---
 
@@ -15,7 +15,7 @@ L'en-tête global est `<cyphonyr/CyPhonyr.h>`. Les outils Device exigent leurs e
 | En-tête sous `cyphonyr/` | API principale |
 | --- | --- |
 | `engine/AudioEngine.h` | `AudioEngine`, `EngineConfig`, cycle de vie, mise à jour et rendu |
-| `core/Types.h`, `core/Hash.h`, `core/Status.h` | Positions, handles, identifiants typés, `Status`, `toString()` |
+| `core/Types.h`, `core/Hash.h`, `core/Status.h` | Repère et unités, handles, identifiants typés, `Status`, `toString()` ; positions et rotations sont les `DVec3`, `Vec3` et `Quat` de CySkalyr |
 | `events/EventRegistry.h`, `events/CueNodes.h` | Catalogues, événements, cues et `CueBuilder` |
 | `events/PlayingInstance.h`, `events/ParameterSystem.h` | Instances, RTPC, switches et états |
 | `voices/VoicePool.h`, `voices/Virtualizer.h`, `voices/Concurrency.h` | Descriptions de voix, sélection et concurrence |

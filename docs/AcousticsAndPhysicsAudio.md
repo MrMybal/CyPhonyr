@@ -10,9 +10,11 @@
 | stereo / quad / 5.1 / 7.1 | `vbap` | `VbapLayout` (2D, nearest fallback; LFE excluded) |
 
 Mode changes are crossfaded over one block. Direction updates use the renderer transition
-(`directionTransitionMs`). Doppler: `cydsp::DopplerPlan` with source/listener radial
-velocities in the listener frame, folded into the voice pitch. Air absorption:
-`cydsp::airMedium` + `acousticTravel` → per-voice lowpass.
+(`directionTransitionMs`). Doppler: `detail::DopplerModel` (`src/engine/Propagation.h`,
+the formula of `cydsp::DopplerPlan` in cm/s with exact functions) with source/listener
+radial velocities in the listener frame, folded into the voice pitch. Air absorption:
+`cydsp::airMedium` + `acousticTravel` → per-voice lowpass (distances converted to metres at
+the CyDSP boundary, `src/core/DspFrame.h`).
 
 ## Geometric acoustics (`IAcousticGeometryProvider`)
 
@@ -48,3 +50,8 @@ friction, roughness) + `addImpactRule(materialA, materialB|any)` + `onContact(ev
 * optional cue per rule, started with the instance RTPC `physics_impulse` = impulse.
 
 Validated by `tests/SpatialAcousticRegression.cpp`.
+
+Physics quantities are in units derived from the centimetre (as everywhere in Cyngine):
+impulse kg.cm/s (1 N.s = 100 kg.cm/s), speeds cm/s, normal force kg.cm/s² (1 N = 100
+kg.cm/s²), stiffness kg/s² (the same number as N/m), roughness spacing cm. They are converted
+to SI once, when the exciter is driven (`src/core/DspFrame.h`).

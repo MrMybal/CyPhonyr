@@ -3,16 +3,17 @@
 // "Explore" and "Combat" segments (vertical stems), a bar-quantised transition, a stinger on
 // the next beat, the "Underwater" snapshot (lowpass + attenuation) and dialogue ducking.
 #include "cyphonyr/CyPhonyr.h"
-#include <cmath>
+#include <cyskalyr/core/Math.h>
 #include <cstdio>
 #include <vector>
+#include <cyskalyr/core/Constants.h>
 using namespace cyphonyr;
 
 namespace {
 BankSound tone(const char* id, double hz, float amp, std::size_t frames, SoundStorage storage = SoundStorage::ram) {
     std::vector<float> l(frames), r(frames);
     for (std::size_t i = 0; i < frames; ++i) {
-        l[i] = amp * float(cyskalyr::sin(6.283185307179586 * hz * double(i) / 48000.0));
+        l[i] = amp * float(cyskalyr::sin(cyskalyr::Constants<double>::twoPi * hz * double(i) / 48000.0));
         r[i] = l[i] * .8f;
     }
     const float* p[2] = {l.data(), r.data()};

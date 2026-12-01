@@ -38,7 +38,7 @@ CY_TEST(twoThousandEmittersThirtyTwoVoices) {
     std::vector<double> dist;
     std::vector<DVec3> pos;
     for (int i = 0; i < 2000; ++i) {
-        const double r = 200 + rng.next() * 80000, a = rng.next() * 6.283185307179586; // cm
+        const double r = 200 + rng.next() * 80000, a = rng.next() * cyskalyr::Constants<double>::twoPi; // cm
         const DVec3 p{r * cyskalyr::cos(a), -r * cyskalyr::sin(a), 0};
         auto e = engine.createEmitter({.position = p});
         CY_CHECK(e.valid());
@@ -117,7 +117,7 @@ CY_TEST(virtualVoiceKeepsItsClock) {
     const auto out = session.recording.block().channel(0);
     double worst = 0;
     for (std::size_t t = session.at(2.5); t < session.at(3.0); ++t)
-        worst = std::max(worst, std::fabs(double(out[t]) - double(t - startFrame) / double(len)));
+        worst = std::max(worst, cyskalyr::abs(double(out[t]) - double(t - startFrame) / double(len)));
     CY_CHECK(worst < 2e-5);
     // Promotion is a fade, not a step.
     CY_CHECK(maxStep(session.channel(0, 1.5, 2.5)) < 1e-3);
@@ -184,7 +184,7 @@ CY_TEST(snapshotTransitionsAreSmooth) {
     CY_CHECK_NEAR(session.channel(0, 0.4, 0.5)[0], .5, 1e-3);
     CY_CHECK_OK(engine.pushSnapshot(snapshots::underwater));
     session.runUntil(1.5);
-    CY_CHECK_NEAR(session.channel(0, 1.4, 1.5)[0], .5 * std::pow(10.0, -12.0 / 20.0), 2e-3);
+    CY_CHECK_NEAR(session.channel(0, 1.4, 1.5)[0], .5 * cyskalyr::pow(10.0, -12.0 / 20.0), 2e-3);
     CY_CHECK(maxStep(session.channel(0, 0.4, 1.5)) < 2e-4); // 200 ms crossfade, no click
     CY_CHECK_OK(engine.popSnapshot(snapshots::underwater));
     session.runUntil(3.0);

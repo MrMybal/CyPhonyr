@@ -1,17 +1,20 @@
-# CyPhonyr 0.1.1 — consumer hand-off (Cyngine · CyOrbe · CyGameSDK)
+# CyPhonyr 0.2.0 — consumer hand-off (Cyngine · CyOrbe · CyGameSDK)
 
 This is the integration contract. Everything listed here is implemented and covered by the
-regression suites ([Validation.md](Validation.md)).
+regression suites ([Validation.md](Validation.md)). Coming from 0.1: [MigrationTo0.2.md](MigrationTo0.2.md).
 
 ## 1. Package
 
 ```cmake
-find_package(CyPhonyr 0.1 CONFIG REQUIRED)      # pulls CyDSP 0.4 and CyAudioCore 0.2 (Devices, Files)
+find_package(CyPhonyr 0.2 CONFIG REQUIRED)      # pulls CySkalyr 0.7+ (and CySokl 0.2+), CyDSP 0.4, CyAudioCore 0.2 (Devices, Files)
 target_link_libraries(engine PRIVATE CyPhonyr::CyPhonyr)   # Core + Device
 target_link_libraries(server PRIVATE CyPhonyr::Core)       # headless (dedicated server, tools, CI)
 ```
 
 * Static libraries, C++20, MSVC `/W4` and GCC/Clang `-Wall -Wextra -Wpedantic` clean.
+* CySkalyr's types are CyPhonyr's types (`cyskalyr::DVec3`, `Vec3`, `Quat`): CySkalyr and
+  CySokl are linked PUBLIC and must be the same copy (static or shared) as the rest of the
+  process. Their prefixes go on `CMAKE_PREFIX_PATH` with CyPhonyr's.
 * Install prefix layout (`cmake --install build/windows-x64-local --prefix build/install`):
   `include/cyphonyr`, `include/cydsp`, `include/cyaudio`, `lib/*.lib`,
   `lib/cmake/{CyPhonyr,CyDSP,CyAudioCore}`, `share/CyPhonyr/{LICENSE,manifest.json,docs,Documentation}`.
@@ -34,17 +37,21 @@ audio path never allocates, locks, performs I/O or throws.
 ## 3. Frame loop (game thread)
 
 ```cpp
-engine.setListener(0, {cameraWorldPos /*double*/, cameraRotation, cameraVelocity, true});
-for (auto& e : movedEmitters) engine.setEmitter(e.handle, {e.worldPos, e.velocity, e.rotation});
+engine.setListener(0, {.orientation = cameraRotation, .position = cameraPosition, .velocity = cameraVelocity});
+for (auto& e : movedEmitters)
+    engine.setEmitter(e.handle, {.orientation = e.rotation, .position = e.position, .velocity = e.velocity});
 engine.setRtpc(RtpcId{"engine_rpm"}, rpm, vehicleEmitter);
 physicsContacts.flush(engine);           // optional
 engine.update(dt);                        // scoring, virtualisation, acoustics, callbacks
 const Telemetry t = engine.telemetry();  // HUD / profiler
 ```
 
-Positions are `WorldPos` (`double`) end to end — pass the ECS/world double transforms as is;
-the engine subtracts in double and spatialises in float relative to the nearest listener
-(up to `maxListeners` = 4 for split-screen).
+Cyngine's frame and units throughout: +X forward, +Y right, +Z up, left-handed, 1 unit =
+1 cm. Positions are `cyskalyr::DVec3` (f64) end to end — pass the ECS/world transforms
+(`DTransform` position, `Quat` rotation) as is; velocities are cm/s. The engine subtracts in
+f64 (`cyskalyr::toCameraRelative`) and spatialises in f32 relative to the nearest listener
+(up to `maxListeners` = 4 for split-screen). Nothing is converted at the API: the only unit
+conversion is internal, at the CyDSP boundary (metres, +Y left).
 
 ## 4. Output
 
@@ -59,7 +66,9 @@ the engine subtracts in double and spatialises in float relative to the nearest 
 
 * Authoring: build `SoundBankData` (sounds via `importSoundFile`, `CueBuilder` graphs,
   `EventDesc`, RTPCs, switches, snapshots, music segments, concurrency groups) →
-  `saveBankFile("level.cybank")` (`.cybank` v1, CRC-32 per section, atomic write).
+  `saveBankFile("level.cybank")` (`.cybank` format 2, distances in cm, CRC-32 per section,
+  atomic write). Format 1 files (0.1) are refused with `version_mismatch`;
+  `NativeBankCodec::checkHeader()` explains why.
 * Runtime: `loadBankFile` (loading thread) → `engine.loadBank` (game thread) → events are
   available; `unloadBank` releases sounds and rebuilds the catalogue.
 * Ids are FNV-1a 64 (`EventId{"Play_Footstep"}`) — stable across platforms and runs; store
@@ -77,7 +86,7 @@ the engine subtracts in double and spatialises in float relative to the nearest 
 | `AudioListener` (camera entity) | `setListener(index, …)` |
 | gameplay events | `postEvent(EventId, emitter)` → keep the `PlayingInstance` if it must be stopped / modulated |
 | per-entity parameters | `setRtpc(id, v, emitter)`, `setSwitch(group, v, emitter)`, `PlayingInstance::setRtpc` |
-| physics contacts | `onContact(ContactImpactEvent)` |
+| physics contacts | `onContact(ContactImpactEvent)` — impulse kg.cm/s, speeds cm/s, force kg.cm/s² |
 
 ## 7. Editor & inspectors (CyGameSDK / CyUI)
 
@@ -104,11 +113,11 @@ through `find_package`. Custom implementations of the three interfaces can be in
 
 `sampleRate` 48 000, `blockFrames` 256, 64 physical / 4 096 virtual voices, mixer
 Master(limiter −1 dBFS) ← SFX, Music, Dialogue, Ambience, UI, Reverb; Dialogue ducks Music
-by 9 dB; RTPC ramps 20 ms; promotion/demotion fades 10 ms; HOA order 3 beyond 60 m
-(SFX/Ambience buses); NeuralHRTF below 40 m when a model is given (designs on a worker
-thread); 64 rays per update.
+by 9 dB; RTPC ramps 20 ms; promotion/demotion fades 10 ms; attenuation 100 → 20 000 cm; HOA
+order 3 beyond 6 000 cm (SFX/Ambience buses); NeuralHRTF below 4 000 cm when a model is given
+(designs on a worker thread); 64 rays per update, up to 50 000 cm; speed of sound 34 300 cm/s.
 
-## 10. Known limitations (0.1.1)
+## 10. Known limitations (0.2.0)
 
 * With `neuralDesignThread` (default) NeuralHRTF designs land asynchronously: offline renders
   using NeuralHRTF are not bit-reproducible (set it to false for reproducible captures).
@@ -116,4 +125,6 @@ thread); 64 rays per update.
   musical boundary).
 * Spatial voices downmix stereo assets to mono; reflections are panned (not HRTF-rendered).
 * Contact (physics) voices end when virtualised.
-* Validated on Windows x64 (MSVC) and Linux x64 (GCC 13); macOS, Android and Clang not run.
+* Validated on Windows x64 (MSVC, clang-cl, MSVC ASan, clang-cl ASan + UBSan) and Linux x64
+  (GCC 13, Clang 18, both with ASan + UBSan). Android arm64 is cross-compiled and linked but
+  its tests are not run on a device; macOS is not built.

@@ -1,5 +1,5 @@
 {
-  "comment": "Engine dependencies remain external CyDSP and CyAudioCore (Devices/Files). The generated manual contains CyDoc; its generation tools are separate from the engine runtime.",
+  "comment": "Engine dependencies remain external: CySkalyr and CySokl (math, frame, units, random numbers), CyDSP and CyAudioCore (Devices/Files). The generated manual contains CyDoc; its generation tools are separate from the engine runtime.",
   "components": [
     {
       "name": "CyDoc",

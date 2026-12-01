@@ -37,13 +37,29 @@
 → `StartVoiceCommand` → audio voice. Every update: `CueState::evaluate` (blend weights,
 bindings) → gain/pitch/lowpass targets → `VoiceParamsCommand` → per-sample ramps.
 
-## LWC
+## Frame, units and math (CySkalyr)
 
-`WorldPos` is `double`. `relativeTo()` subtracts listener and emitter in double, rotates into
-the listener frame and only then narrows to `Vec3f`. Distance attenuation, Doppler radial
-velocities, HRTF/HOA directions and reflection delays all use those relative float values.
-`tests/SpatialAcousticRegression.cpp` renders the same scene at the origin and 10^8 km away
-and requires bit-identical output.
+CyPhonyr works in Cyngine's frame and units: +X forward, +Y right, +Z up, left-handed,
+1 unit = 1 cm, with CySkalyr's types (`DVec3` for world positions, `Vec3` and `Quat` in f32)
+in its public API and inside.
+
+* **LWC.** World positions are `cyskalyr::DVec3` (f64). `detail::relativeGeometry()`
+  (`src/core/Geometry.h`) subtracts listener and emitter in f64 with
+  `cyskalyr::toCameraRelative` (one rounding to f32), then rotates into the listener frame.
+  Distance attenuation, Doppler radial velocities, HRTF/HOA directions and reflection delays
+  all use those relative f32 values. `tests/SpatialAcousticRegression.cpp` renders the same
+  scene at the origin and 10^8 km away and requires bit-identical output.
+* **Exact by default.** Every value that is stored, replayed or compared (gains, distance
+  attenuation and Doppler in `src/engine/Propagation.h`, voice scores, tempo maps, bank
+  quantisation) uses CySkalyr's exact functions and `roundToI64` / `floorToI64` /
+  `ceilToI64`: the same bits on every platform and compiler. The one `cyskalyr::fast` use is
+  the per-sample procedural sine, consumed in the block it renders (its phase stays exact).
+* **Reproducible randomness.** Random cue picks and procedural noise draw from
+  `cysokl::Pcg32`, never `<random>`.
+* **CyDSP boundary.** CyDSP is an external dependency that works in metres with +Y left.
+  `src/core/DspFrame.h` (`kDspFrame`, a `cyskalyr::FrameConvention`) is the only place where
+  positions, directions and lengths are converted, once, when they are handed to CyDSP;
+  `tests/FrameBoundaryRegression.cpp` checks it.
 
 ## Source map
 

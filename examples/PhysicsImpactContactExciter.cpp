@@ -4,7 +4,8 @@
 // impulse, a crate slides across the floor (continuous friction), and a cue is layered on
 // heavy impacts through the "physics_impulse" instance RTPC.
 #include "cyphonyr/CyPhonyr.h"
-#include <cmath>
+#include <cyskalyr/core/Math.h>
+#include <cyskalyr/core/Scalar.h>
 #include <cstdio>
 using namespace cyphonyr;
 
@@ -42,7 +43,7 @@ int main() {
             ContactImpactEvent hit;
             hit.contactId = std::uint64_t(frame);
             hit.worldPos = {200, 100, 0};            // cm, slightly to the right
-            hit.impulse = float(200.0 * std::exp(-t)); // kg.cm/s
+            hit.impulse = float(200.0 * cyskalyr::exp(-t)); // kg.cm/s
             hit.relativeNormalSpeed = 400;           // cm/s
             hit.materialA = MaterialId{"Steel"};
             hit.materialB = MaterialId{"Wood"};

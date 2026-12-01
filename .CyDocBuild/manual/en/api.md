@@ -4,7 +4,7 @@ title: Public API map
 description: Find public headers, entry points and error contracts.
 section: Manual
 order: 9
-revision: 1
+revision: 2
 parent: overview
 ---
 
@@ -15,7 +15,7 @@ The umbrella header is `<cyphonyr/CyPhonyr.h>`. Device helpers require explicit 
 | Header under `cyphonyr/` | Main API |
 | --- | --- |
 | `engine/AudioEngine.h` | `AudioEngine`, `EngineConfig`, lifecycle, update and rendering |
-| `core/Types.h`, `core/Hash.h`, `core/Status.h` | Positions, handles, typed IDs, `Status`, `toString()` |
+| `core/Types.h`, `core/Hash.h`, `core/Status.h` | Frame and units, handles, typed IDs, `Status`, `toString()`; positions and rotations are CySkalyr's `DVec3`, `Vec3` and `Quat` |
 | `events/EventRegistry.h`, `events/CueNodes.h` | Catalogs, events, cues and `CueBuilder` |
 | `events/PlayingInstance.h`, `events/ParameterSystem.h` | Instance control, RTPCs, switches and states |
 | `voices/VoicePool.h`, `voices/Virtualizer.h`, `voices/Concurrency.h` | Voice descriptions, selection and concurrency |

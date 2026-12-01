@@ -4,7 +4,7 @@
 // moving emitter with Doppler. Rendered offline (no sound card); prints the telemetry and,
 // with CyPhonyr::Device, writes "offline_spatial.wav".
 #include "cyphonyr/CyPhonyr.h"
-#include <cmath>
+#include <cyskalyr/core/Math.h>
 #include <cstdio>
 #include <vector>
 #if CYPHONYR_HAS_DEVICE

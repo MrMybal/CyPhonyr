@@ -1,5 +1,7 @@
 # CyPhonyr — Plan d'Architecture & Spécification Complète
 
+> **Document historique (plan de la 0.1).** Depuis la 0.2.0, CyPhonyr travaille dans le repère et les unités de Cyngine (+X avant, +Y droite, +Z haut, main gauche, centimètres) avec les types de CySkalyr : les `WorldPos`, `Vec3f` et `Quatf` cités ci-dessous n'existent plus (`cyskalyr::DVec3`, `Vec3`, `Quat`), et les distances en mètres sont désormais en centimètres. Voir [MigrationTo0.2.md](MigrationTo0.2.md) et [Architecture.md](Architecture.md).
+
 > **Document de référence & brief d'implémentation** destiné à guider le développement complet de **CyPhonyr** (Moteur Audio de Jeu 3D de **Cyngine**), **100 % indépendant de base** : construit uniquement sur les librairies audio existantes **`CyDSP`** (`https://github.com/MrMybal/CyDSP`) et **`CyAudioCore`** (`https://github.com/MrMybal/CyAudioCore`, modules `Devices` et `Files` uniquement, sans la couche DAW/Plugins).
 >
 > **Indépendance & Intégrations ultérieures** : `CyPhonyr` ne dépend **pas** de `CyKive`, `CyFold`, `Cyphys`, `CyOrbe` ni `Cyngine` pour compiler, sauvegarder/charger ses SoundBanks ou passer 100 % de ses tests (Jalons 0 → 5). Il expose des interfaces propres (`ISoundBankCodec`, `IPayloadCompressor`, `IAcousticGeometryProvider`) permettant de brancher **plus tard** (en modules optionnels) **`CyKive`** (`CyKive`), **`CyFold`** (`CyFold`) et **`Cyphys`** une fois terminés.

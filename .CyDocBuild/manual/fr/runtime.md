@@ -4,7 +4,7 @@ title: Exécution et threads
 description: Relier mises à jour du jeu, rendu audio et durée de vie des ressources.
 section: Manuel
 order: 3
-sourceRevision: 1
+sourceRevision: 2
 parent: overview
 ---
 
@@ -25,11 +25,11 @@ Le chemin audio utilise une mémoire préparée et ne doit ni allouer, ni verrou
 
 Définir transformations des auditeurs/émetteurs et paramètres de jeu, transmettre les contacts en attente, puis appeler `update(dt)`. Cette méthode classe les voix, traite le budget acoustique, actualise les modulations, distribue les notifications et libère les ressources acquittées.
 
-`WorldPos` utilise la double précision. Transmettre les positions mondiales sans les réduire en float. Le moteur soustrait en double, passe dans le repère de l'auditeur, puis convertit en float. Jusqu'à quatre auditeurs sont pris en charge.
+Les positions sont des `cyskalyr::DVec3` en centimètres, dans le repère de Cyngine (+X avant, +Y droite, +Z haut). Transmettre les positions mondiales sans les réduire en float. Le moteur soustrait en double, passe dans le repère de l'auditeur, puis convertit en float. Les vitesses sont des `cyskalyr::Vec3` en cm/s et les orientations des `cyskalyr::Quat`. Jusqu'à quatre auditeurs sont pris en charge.
 
 ~~~cpp
 // Thread de jeu ; les transformations viennent de l'hote.
-engine.setListener(0, {cameraPos, cameraRot, cameraVel, true});
+engine.setListener(0, {.orientation = cameraRot, .position = cameraPos, .velocity = cameraVel});
 engine.setRtpc(cyphonyr::RtpcId{"engine_rpm"}, rpm, vehicleEmitter);
 engine.update(dt);
 const auto levels = engine.telemetry();

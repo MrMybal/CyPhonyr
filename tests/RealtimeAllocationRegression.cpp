@@ -7,6 +7,7 @@
 #include <fstream>
 #include <iterator>
 #include <vector>
+#include <cyskalyr/core/Constants.h>
 CYPHONYR_INSTALL_ALLOCATION_HOOK
 using namespace cyphonyr;
 using namespace cyphonyr::test;
@@ -281,7 +282,7 @@ CY_TEST(fullEngineTenThousandBlocksWithoutAllocating) {
     Lcg rng{77};
     std::vector<EmitterHandle> emitters;
     for (int i = 0; i < 200; ++i) {
-        const double r = 100 + rng.next() * 12000, a = rng.next() * 6.283185307179586;
+        const double r = 100 + rng.next() * 12000, a = rng.next() * cyskalyr::Constants<double>::twoPi;
         emitters.push_back(engine.createEmitter(
             {.position = {r * cyskalyr::cos(a), -r * cyskalyr::sin(a), 100}, .velocity = {float(rng.next() * 600 - 300), 0, 0}}));
         VoiceDesc d;
@@ -306,7 +307,7 @@ CY_TEST(fullEngineTenThousandBlocksWithoutAllocating) {
         world.frame = block;
         for (int k = 0; k < 8; ++k) {
             const auto idx = std::size_t(rng.next() * double(emitters.size()));
-            const double r = 100 + rng.next() * 12000, a = rng.next() * 6.283185307179586;
+            const double r = 100 + rng.next() * 12000, a = rng.next() * cyskalyr::Constants<double>::twoPi;
             (void)engine.setEmitterPosition(emitters[idx], {r * cyskalyr::cos(a), -r * cyskalyr::sin(a), 100});
         }
         CY_CHECK_OK(engine.setListener(0, {.orientation = yaw(-float(block) * .002f),

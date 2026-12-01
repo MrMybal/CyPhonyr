@@ -9,8 +9,8 @@
     <td width="400" align="center" valign="middle"><strong>CyPhonyr</strong><br><sub>Audio de jeu C++20</sub></td>
     <td width="300" align="right" valign="top">
       <p><sub>Licence de la bibliothèque</sub><br><a href="LICENSE"><strong>MIT</strong></a></p>
-      <p><sub>Version</sub><br><a href="VERSION.fr.md"><strong>0.1.1</strong></a><br><strong>EN DÉVELOPPEMENT</strong></p>
-      <p><sub>Distribution des sources<br>Windows x64 · Linux x64</sub></p>
+      <p><sub>Version</sub><br><a href="VERSION.fr.md"><strong>0.2.0</strong></a><br><strong>EN DÉVELOPPEMENT</strong></p>
+      <p><sub>Distribution des sources<br>Windows x64 · Linux x64 · Android arm64</sub></p>
     </td>
   </tr>
 </table>
@@ -19,15 +19,15 @@
 
 Moteur audio de jeu 3D autonome pour **Cyngine** et les autres applications C++20. Bibliothèques statiques destinées aux développeurs de jeux et de moteurs : événements de jeu, virtualisation des voix, mixage, musique interactive et audio spatial pour grands mondes.
 
-> **EN DÉVELOPPEMENT · 0.1.1**
+> **EN DÉVELOPPEMENT · 0.2.0**
 >
-> Intégration depuis les sources. Les ponts optionnels CyKive, CyFold et Cyphys restent des squelettes. Consulter les [notes de version et limites](VERSION.fr.md) et le [suivi des problèmes](https://github.com/MrMybal/CyPhonyr/issues).
+> Intégration depuis les sources. Les ponts optionnels CyKive, CyFold et Cyphys restent des squelettes. Consulter les [notes de version et limites](VERSION.fr.md) et le [suivi des problèmes](https://github.com/MrMybal/CyPhonyr/issues). Depuis la 0.1 : lire le [guide de migration](docs/MigrationTo0.2.md) (nouveau repère, centimètres, types CySkalyr, `.cybank` format 2).
 
 ## À propos de CyPhonyr
 
 Décrire un son par un graphe de cues, l'exposer via un événement et piloter ses paramètres depuis le jeu. Le moteur choisit les voix audibles, les mélange via des bus et snapshots et synchronise les transitions musicales à l'échantillon près. Il produit le son sur un périphérique matériel ou du PCM hors ligne sans carte son.
 
-Les positions mondiales conservent la double précision jusqu'à leur conversion dans le repère de l'auditeur. La géométrie de l'hôte fournit trajets acoustiques et pièces ; les contacts physiques pilotent impacts synthétiques et glissements. CyPhonyr fonctionne indépendamment de Cyngine, CyKive, CyFold et Cyphys.
+CyPhonyr partage le repère, les unités et les types mathématiques de Cyngine via CySkalyr : +X avant, +Y droite, +Z haut, main gauche, 1 unité = 1 cm. Les positions mondiales sont des `cyskalyr::DVec3` en double précision jusqu'à leur conversion dans le repère de l'auditeur. Gains, atténuation, Doppler et choix des voix utilisent les fonctions exactes de CySkalyr : une même scène choisit les mêmes voix sur toutes les plateformes, et donne les mêmes bits partout sauf à travers les filtres binauraux de CyDSP. La géométrie de l'hôte fournit trajets acoustiques et pièces ; les contacts physiques pilotent impacts synthétiques et glissements. CyPhonyr fonctionne indépendamment de Cyngine, CyKive, CyFold et Cyphys.
 
 ## Fonctionnalités
 
@@ -42,12 +42,14 @@ Les positions mondiales conservent la double précision jusqu'à leur conversion
 
 ## Installation
 
-Compiler depuis les sources avec **CMake 3.24+**, un **compilateur C++20** et **Python 3** pour les scripts. Les presets Windows ciblent Visual Studio 2022 ; ceux de Linux utilisent Ninja. Windows x64/MSVC et Linux x64/GCC sont les cibles établies. macOS, Android et Clang restent non validés pour cette version.
+Compiler depuis les sources avec **CMake 3.24+**, un **compilateur C++20** et **Python 3** pour les scripts. Les presets Windows ciblent Visual Studio 2022 ; ceux de Linux utilisent Ninja. Validé : Windows x64 avec MSVC et clang-cl, Linux x64 avec GCC 13 et Clang 18, chacun aussi sous AddressSanitizer (et UBSan avec Clang et GCC). Android arm64 est compilé et lié ; ses tests ne sont pas exécutés sur un appareil. macOS n'est pas compilé.
 
 Installer d'abord les dépendances suivantes ou fournir leurs dossiers sources :
 
 | Dépendance | Périmètre |
 | --- | --- |
+| CySkalyr 0.7+ · validé 0.8.0 | Requis : repère, unités et types mathématiques de Cyngine (publics) |
+| CySokl 0.2+ (via CySkalyr) | Requis : nombres aléatoires reproductibles |
 | [CyDSP](https://github.com/MrMybal/CyDSP) 0.4.x · développement 0.4.6 | Traitements DSP requis |
 | [CyAudioCore](https://github.com/MrMybal/CyAudioCore) 0.2.x · développement 0.2.0 | Device et Files ; plugins et worker de plugins désactivés |
 
@@ -66,27 +68,28 @@ Utiliser `--preset linux-x64` sous Linux. Pour des sources de dépendances aille
 <details>
 <summary>Presets locaux et validation</summary>
 
-Les presets `windows-x64-local` et `linux-x64-local` attendent CyDSP et CyAudioCore deux niveaux au-dessus de la racine de CyPhonyr. Le preset Windows local active tests, exemples et mesures.
+Les presets `windows-x64-local` et `linux-x64-local` attendent CyDSP et CyAudioCore deux niveaux au-dessus de la racine de CyPhonyr, et CySokl et CySkalyr à côté de CyPhonyr. `scripts/deps.py` construit CySokl et CySkalyr depuis le dernier commit de ces dépôts dans `build/deps/`. Le preset Windows local active tests, exemples et mesures.
 
 ```sh
 python scripts/build.py
 python scripts/validate.py --measure
+python scripts/validate.py --toolchain clang-cl --config RelWithDebInfo --asan
 ```
 
-Le [guide de validation pour développeurs](docs/Validation.md) décrit les suites de régression et résultats par plateforme. Android dispose d'un preset et de `scripts/build_android.py` ; sa validation reste nécessaire.
+Le [guide de validation pour développeurs](docs/Validation.md) décrit les chaînes de compilation, sanitizers, suites de régression et résultats par plateforme.
 
 </details>
 
 Consommer le paquet installé en dirigeant `CMAKE_PREFIX_PATH` vers son préfixe :
 
 ```cmake
-find_package(CyPhonyr 0.1 CONFIG REQUIRED)
+find_package(CyPhonyr 0.2 CONFIG REQUIRED)
 target_link_libraries(game PRIVATE CyPhonyr::CyPhonyr)
 ```
 
 | Cible | Contenu |
 | --- | --- |
-| `CyPhonyr::Core` | Moteur complet et rendu hors ligne ; CyDSP uniquement |
+| `CyPhonyr::Core` | Moteur complet et rendu hors ligne ; CySkalyr et CyDSP |
 | `CyPhonyr::Device` | Core, sortie matérielle et fichiers audio |
 | `CyPhonyr::CyPhonyr` | Core et Device si compilé |
 | `CyPhonyr::CyKive` / `CyFold` / `CyphysBridge` | Squelettes de ponts optionnels, OFF par défaut |
@@ -101,6 +104,7 @@ CyPhonyr utilise la [licence MIT](LICENSE), copyright © 2026 MrMybal CyberAlien
 
 | Bibliothèque · sources | Licence · texte | Utilisation / périmètre |
 | --- | --- | --- |
+| CySkalyr, CySokl | MIT | Mathématiques, repère, unités et nombres aléatoires requis |
 | [CyDSP](https://github.com/MrMybal/CyDSP) | [MIT](https://github.com/MrMybal/CyDSP/blob/main/LICENSE) et [notices tierces](https://github.com/MrMybal/CyDSP/tree/main/third_party/licenses) | DSP requis ; algorithmes adaptés et composants SOFA optionnels conservent leurs notices |
 | [CyAudioCore](https://github.com/MrMybal/CyAudioCore) | [MIT](https://github.com/MrMybal/CyAudioCore/blob/main/LICENSE) et [notices tierces](https://github.com/MrMybal/CyAudioCore/tree/main/third_party/licenses) | Device/Files uniquement ; miniaudio sous MIT-0 ; codecs CHOC sous ISC, BSD-3-Clause et conditions de domaine public minimp3 |
 | [CyDoc 0.2.0](https://github.com/MrMybal/CyDoc) | [MIT](third_party/licenses/CyDoc.txt) | Lecteur hors ligne et génération du manuel ; séparés du moteur |
@@ -109,5 +113,5 @@ CyPhonyr utilise la [licence MIT](LICENSE), copyright © 2026 MrMybal CyberAlien
 ## Références et liens
 
 - [Manuel français](Documentation/Documentation.html#/fr/overview) · [English manual](Documentation/Documentation.html#/en/overview).
-- [Notes de version](VERSION.fr.md) · [Contrat d'intégration](docs/ConsumerHandoff.md) · [Architecture](docs/Architecture.md).
+- [Notes de version](VERSION.fr.md) · [Contrat d'intégration](docs/ConsumerHandoff.md) · [Migration depuis la 0.1](docs/MigrationTo0.2.md) · [Architecture](docs/Architecture.md).
 - [Dépôt source](https://github.com/MrMybal/CyPhonyr) · [Suivi des problèmes](https://github.com/MrMybal/CyPhonyr/issues).

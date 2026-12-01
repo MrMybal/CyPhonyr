@@ -5,6 +5,7 @@
 #include "core/DspFrame.h"
 #include "cyphonyr/CyPhonyr.h"
 #include "engine/Propagation.h"
+#include <cyskalyr/core/Constants.h>
 using namespace cyphonyr;
 using namespace cyphonyr::detail;
 
@@ -24,7 +25,7 @@ CY_TEST(emitterOnTheLeftIsAtNegativeY) {
 CY_TEST(listenerYawTurnsToTheRight) {
     // Facing +Y (a positive yaw of 90 degrees), an emitter straight ahead of the listener is at
     // world +Y, and an emitter at world +X is on the listener's left.
-    const ListenerState l{.orientation = Quat::fromAxisAngle(Vec3::up(), 1.5707963267948966f)};
+    const ListenerState l{.orientation = Quat::fromAxisAngle(Vec3::up(), cyskalyr::kHalfPi)};
     const auto ahead = relativeGeometry(l, EmitterState{.position = {0, 500, 0}});
     CY_CHECK_NEAR(ahead.local.x, 500.f, 1e-3f);
     CY_CHECK_NEAR(ahead.local.y, 0.f, 1e-3f);

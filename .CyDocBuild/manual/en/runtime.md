@@ -4,7 +4,7 @@ title: Runtime and threading
 description: Connect game updates, audio rendering and resource lifetime.
 section: Manual
 order: 3
-revision: 1
+revision: 2
 parent: overview
 ---
 
@@ -25,11 +25,11 @@ The audio path uses prepared storage and must not allocate, lock, perform I/O or
 
 Set listener/emitter transforms and gameplay parameters, forward queued physics contacts, then call `update(dt)`. It scores voices, runs the acoustic budget, updates modulation, dispatches notifications and reclaims acknowledged resources.
 
-`WorldPos` uses double precision. Pass world transforms without narrowing them to float. The engine subtracts positions in double, rotates into listener space, then converts to float. Up to four listeners are supported.
+Positions are `cyskalyr::DVec3` in centimetres, in Cyngine's frame (+X forward, +Y right, +Z up). Pass world transforms without narrowing them to float. The engine subtracts positions in double, rotates into listener space, then converts to float. Velocities are `cyskalyr::Vec3` in cm/s and orientations `cyskalyr::Quat`. Up to four listeners are supported.
 
 ~~~cpp
 // Game thread; transform values come from the host.
-engine.setListener(0, {cameraPos, cameraRot, cameraVel, true});
+engine.setListener(0, {.orientation = cameraRot, .position = cameraPos, .velocity = cameraVel});
 engine.setRtpc(cyphonyr::RtpcId{"engine_rpm"}, rpm, vehicleEmitter);
 engine.update(dt);
 const auto levels = engine.telemetry();

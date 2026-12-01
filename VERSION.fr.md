@@ -1,5 +1,17 @@
 # Versions de CyPhonyr
 
+## 0.2.0 — 2026-12-01
+
+Portage sur CySkalyr, la bibliothèque mathématique commune de Cyngine. **Changements incompatibles** : voir le [guide de migration](docs/MigrationTo0.2.md).
+
+* Un seul repère et une seule unité pour toutes les bibliothèques Cyngine : +X avant, **+Y droite**, +Z haut, main gauche, **1 unité = 1 cm** (0.1 : +Y gauche, main droite, mètres). Grandeurs physiques en unités dérivées du centimètre (impulsion kg.cm/s, force kg.cm/s²) : le RTPC `physics_impulse` vaut 100 fois sa valeur précédente. La seule conversion est interne, à la frontière avec CyDSP.
+* Types de CySkalyr dans l'API publique : `cyskalyr::DVec3` pour les positions mondiales, `Vec3`, `Quat`. `WorldPos`, `Vec3f`, `Quatf`, `yawRotation` et leurs fonctions sont supprimés, sans alias. `AcousticRoomInfo::volume` / `surfaceArea` et `AcousticPortalDesc::length` remplacent les membres nommés d'après le mètre. `ListenerState` / `EmitterState` rangent leurs membres du plus aligné au moins aligné (utiliser les initialiseurs désignés).
+* `.cybank` format 2 (distances en cm). Le format 1 est refusé avec `version_mismatch` ; `NativeBankCodec::checkHeader()` en donne la raison.
+* Exact par défaut : gains, atténuation, Doppler, score des voix, cartes de tempo et quantification des échantillons utilisent les fonctions exactes de CySkalyr et la famille saturante `roundToI64`. Les mêmes voix sont choisies et les mêmes bits rendus sur toutes les plateformes et tous les compilateurs (sauf les filtres binauraux de CyDSP). Les tirages des cues Random et le bruit procédural utilisent `cysokl::Pcg32` : à graine égale, les nœuds Random tirent autrement qu'en 0.1.
+* `update()` avec 2 000 émetteurs : 253 µs en p50, contre 294 µs en 0.1.1 (gains de bus en cache, poids de priorité tabulés à la compilation) ; rendu à +1,2 % au plus de la 0.1.1.
+* Requiert CySkalyr 0.7+ (validé avec 0.8.0) et CySokl 0.2+, liés en PUBLIC.
+* Validation : `scripts/validate.py --toolchain msvc|clang-cl|gcc|clang|android`, `--asan` (AddressSanitizer, plus UBSan avec clang-cl, GCC et Clang), `--shared` ; Android arm64 est compilé et lié. `scripts/deps.py` construit CySokl et CySkalyr depuis leur dernier commit pour chaque variante. Nouvelles suites `CySkalyrLink` et `FrameBoundaryRegression` (10 au total).
+
 ## 0.1.1 — 2026-11-28
 
 * Prise en charge Linux x64 établie sous Ubuntu 24.04/GCC 13 ; corrections de portabilité des tests (`<cstddef>`, captures de lambdas).
@@ -20,7 +32,7 @@ Première implémentation complète du plan d'architecture, jalons 0 à 5.
 
 ## Limites connues et suivi des problèmes
 
-CyPhonyr est distribué sous forme de sources en développement. Windows x64/MSVC et Linux x64/GCC sont les cibles établies ; macOS, Android et Clang restent non validés pour 0.1.1. La lecture matérielle exige des essais sur les périphériques concernés.
+CyPhonyr est distribué sous forme de sources en développement. Windows x64 (MSVC, clang-cl) et Linux x64 (GCC, Clang) sont validés, y compris sous sanitizers ; Android arm64 est compilé mais ses tests ne sont pas exécutés sur un appareil ; macOS n'est pas compilé. La lecture matérielle exige des essais sur les périphériques concernés.
 
 * NeuralHRTF préparé sur un thread de travail est asynchrone et non reproductible bit à bit. Utiliser HRTF analytique ou conception synchrone pour les captures reproductibles, en tenant compte du coût de rendu.
 * Les voix spatiales réduisent les sources stéréo en mono ; les premières réflexions utilisent le panoramique plutôt que la HRTF.
