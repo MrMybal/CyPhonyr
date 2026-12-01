@@ -1,5 +1,13 @@
 # Versions de CyPhonyr
 
+## 0.2.1 — 2026-12-01
+
+Validation avec CySkalyr 0.10.0. Aucun changement d'API, de format de fichier ni de comportement.
+
+* Validé avec CySkalyr 0.10.0 (`cb58923`) et CySokl `6893421` : 10 suites sur 10 et 0 warning dans les 13 variantes. Les empreintes des 19 scènes hors ligne sont celles de la 0.2.0 avec MSVC et GCC. CyPhonyr n'appelle aucune des deux fonctions de pose que la 0.10.0 modifie.
+* Coût CPU du rendu avec CySkalyr 0.10.0 et 0.8.0, mêmes sources, passages alternés : p50 entre −1,6 % et +0,7 % (bruit de mesure).
+* Le squelette du pont `CyPhonyr::CyKive` (désactivé par défaut) se configure, se compile et passe les suites avec CyKive 0.4.0 construit sur les mêmes CySkalyr et CySokl.
+
 ## 0.2.0 — 2026-12-01
 
 Portage sur CySkalyr, la bibliothèque mathématique commune de Cyngine. **Changements incompatibles** : voir le [guide de migration](docs/MigrationTo0.2.md).

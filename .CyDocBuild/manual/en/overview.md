@@ -4,12 +4,12 @@ title: CyPhonyr
 description: A standalone C++20 game audio engine for large worlds.
 section: Manual
 order: 0
-revision: 2
+revision: 3
 ---
 
 ## Choose your starting point {#start}
 
-CyPhonyr 0.2.0 is a static C++20 library for game and engine developers. It combines events, voice management, mixing, interactive music and 3D acoustics. Render through a device or into a preallocated buffer without a sound card.
+CyPhonyr 0.2.1 is a static C++20 library for game and engine developers. It combines events, voice management, mixing, interactive music and 3D acoustics. Render through a device or into a preallocated buffer without a sound card.
 
 1. [Build and install](doc:installation#build) with CySkalyr, CyDSP and CyAudioCore. Coming from 0.1, read [upgrading from 0.1](doc:installation#upgrade) first.
 2. [Render a first sound](doc:quickstart#first-sound) without external assets.

@@ -4,13 +4,13 @@ title: Build and install
 description: Configure dependencies, CMake targets and the installed package.
 section: Manual
 order: 1
-revision: 2
+revision: 3
 parent: overview
 ---
 
 ## Requirements {#requirements}
 
-Use CMake 3.24+, a C++20 compiler and Python 3 for helper scripts. Windows presets use Visual Studio 2022; Linux presets use Ninja. Core requires CySkalyr 0.7 or later (which brings CySokl 0.2) and CyDSP 0.4.x. Device adds CyAudioCore 0.2.x, Devices and Files only. Development uses CySkalyr 0.8.0, CyDSP 0.4.6 and CyAudioCore 0.2.0. Windows x64 is validated with MSVC and clang-cl, Linux x64 with GCC 13 and Clang 18; Android arm64 builds with NDK r27.
+Use CMake 3.24+, a C++20 compiler and Python 3 for helper scripts. Windows presets use Visual Studio 2022; Linux presets use Ninja. Core requires CySkalyr 0.7 or later (which brings CySokl 0.2) and CyDSP 0.4.x. Device adds CyAudioCore 0.2.x, Devices and Files only. Development uses CySkalyr 0.10.0, CyDSP 0.4.6 and CyAudioCore 0.2.0. Windows x64 is validated with MSVC and clang-cl, Linux x64 with GCC 13 and Clang 18; Android arm64 builds with NDK r27.
 
 ## Build {#build}
 

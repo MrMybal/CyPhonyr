@@ -9,7 +9,7 @@
     <td width="400" align="center" valign="middle"><strong>CyPhonyr</strong><br><sub>C++20 game audio</sub></td>
     <td width="300" align="right" valign="top">
       <p><sub>Library license</sub><br><a href="LICENSE"><strong>MIT</strong></a></p>
-      <p><sub>Version</sub><br><a href="VERSION.md"><strong>0.2.0</strong></a><br><strong>IN DEVELOPMENT</strong></p>
+      <p><sub>Version</sub><br><a href="VERSION.md"><strong>0.2.1</strong></a><br><strong>IN DEVELOPMENT</strong></p>
       <p><sub>Source distribution<br>Windows x64 · Linux x64 · Android arm64</sub></p>
     </td>
   </tr>
@@ -19,7 +19,7 @@
 
 A standalone 3D game audio engine for **Cyngine** and other C++20 applications. Static libraries for game and engine developers: gameplay events, voice virtualization, mixing, interactive music and large-world spatial audio.
 
-> **IN DEVELOPMENT · 0.2.0**
+> **IN DEVELOPMENT · 0.2.1**
 >
 > Integrate from source. The optional CyKive, CyFold and Cyphys bridges remain skeletons. See the [version notes and limitations](VERSION.md) and [issue tracker](https://github.com/MrMybal/CyPhonyr/issues). Coming from 0.1: read the [migration guide](docs/MigrationTo0.2.md) (new frame, centimetres, CySkalyr types, `.cybank` format 2).
 
@@ -48,7 +48,7 @@ Install these dependencies first, or supply their source directories:
 
 | Dependency | Scope |
 | --- | --- |
-| CySkalyr 0.7+ · validated 0.8.0 | Required: Cyngine frame, units and math types (public) |
+| CySkalyr 0.7+ · validated 0.10.0 | Required: Cyngine frame, units and math types (public) |
 | CySokl 0.2+ (through CySkalyr) | Required: reproducible random numbers |
 | [CyDSP](https://github.com/MrMybal/CyDSP) 0.4.x · development 0.4.6 | Required DSP kernels |
 | [CyAudioCore](https://github.com/MrMybal/CyAudioCore) 0.2.x · development 0.2.0 | Device and Files; plugins and plugin worker OFF |

@@ -1,5 +1,17 @@
 # CyPhonyr versions
 
+## 0.2.1 — 2026-12-01
+
+Validation against CySkalyr 0.10.0. No API, file format or behaviour change.
+
+* Validated with CySkalyr 0.10.0 (`cb58923`) and CySokl `6893421`: 10/10 suites and 0
+  warning in all 13 variants. The digests of the 19 offline scenes are those of 0.2.0 with
+  MSVC and GCC. CyPhonyr calls none of the two pose functions 0.10.0 changes.
+* Rendering CPU against CySkalyr 0.10.0 and 0.8.0, same sources, interleaved runs: p50
+  within −1.6 % to +0.7 % (measurement noise).
+* The `CyPhonyr::CyKive` bridge skeleton (OFF by default) configures, builds and passes the
+  suites against CyKive 0.4.0 built on the same CySkalyr and CySokl.
+
 ## 0.2.0 — 2026-12-01
 
 Port onto CySkalyr, Cyngine's shared math library. **Breaking**: see the

@@ -45,9 +45,10 @@ checkouts (`git archive HEAD`, never the working tree) into
 A compile-only target (`cyphonyr_bridge_skeleton_checks`) keeps the CyKive / CyFold /
 Cyphys bridge skeletons compiling without their libraries.
 
-## Results — 0.2.0, 2026-12-01
+## Results — 0.2.1, 2026-12-01
 
-Dependencies built from their last commit: CySkalyr `a54eb5f` (0.8.0), CySokl `6893421`.
+Dependencies built from their last commit: CySkalyr `a5263db` (0.10.0, the sources of `cb58923`:
+the commit after it only changes documentation), CySokl `6893421`.
 Every variant: **0 CyPhonyr warning**, and **10/10 suites** wherever tests run (MSVC `/W4 /permissive-`, GCC/Clang
 `-Wall -Wextra -Wpedantic`, warnings as errors).
 
@@ -61,7 +62,11 @@ Every variant: **0 CyPhonyr warning**, and **10/10 suites** wherever tests run (
 
 Reproducibility: the digests of 19 offline scenes (renders, voice selection, statistics) are
 identical between MSVC Release and GCC Release except `spatial.binaural.render`, whose
-filters come from CyDSP. They are unchanged between CySkalyr 0.7 and 0.8.
+filters come from CyDSP. They are unchanged between CySkalyr 0.7, 0.8 and 0.10.
+
+CyKive bridge: CyKive 0.4.0 (`050b05a`, with its CySkalyr adapters) built on the same
+CySkalyr and CySokl prefixes, then CyPhonyr configured with `CYPHONYR_ENABLE_CYKIVE=ON`
+(MSVC Release): the skeleton builds and links, 10/10 suites. Not part of `validate.py`.
 
 Install: CyPhonyr + CyDSP + CyAudioCore packages, no plugin library, no
 plugin/MIDI-DAW/CyKive/CyFold/Cyphys dependency in the exported targets; the external
@@ -69,7 +74,8 @@ consumer finds CyPhonyr, CySkalyr and CySokl with `find_package`.
 
 ### CPU (`cyphonyr_measurements`, Windows, MSVC Release, 48 kHz, 256 frames, budget 5 333 µs, 2 000 blocks)
 
-Best of three runs, interleaved with the 0.1.1 build on the same machine:
+Measured with 0.2.0 on CySkalyr 0.8.0, best of three runs, interleaved with the 0.1.1 build
+on the same machine:
 
 | Scenario | p50 µs | p99 µs | margin (budget / p99) | 0.1.1 p50 µs |
 | --- | ---: | ---: | ---: | ---: |
@@ -85,7 +91,9 @@ Best of three runs, interleaved with the 0.1.1 build on the same machine:
 against 294 µs for 0.1.1; 10–19 µs in the 64-voice scenarios, as in 0.1.1. Rendering stays
 within +1.2 % of 0.1.1 at p50 (exact gains and Doppler, same DSP); p99 moves with the load of
 the machine. The 0.1.1 measurement build finds no NeuralHRTF model, hence no comparison on
-that row.
+that row. With CySkalyr 0.10.0 (0.2.1), the same sources measured in interleaved runs
+against a CySkalyr 0.8.0 build stay within −1.6 % to +0.7 % at p50, and `update()` with
+2 000 emitters within 255–258 µs: no change beyond noise.
 
 ## Not covered here
 
