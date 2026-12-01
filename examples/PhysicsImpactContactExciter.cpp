@@ -53,7 +53,7 @@ int main() {
             slide.phase = ContactImpactEvent::Phase::persist;
             slide.contactId = 777;
             slide.worldPos = {-100 + 100 * (t - 1), -300, 0};          // on the left
-            slide.tangentialSlideSpeed = float(60 + 40 * std::sin(t * 3)); // cm/s
+            slide.tangentialSlideSpeed = float(60 + 40 * cyskalyr::sin(t * 3)); // cm/s
             slide.normalForce = 12000;                                     // kg.cm/s^2 (120 N)
             slide.materialA = MaterialId{"Wood"};
             (void)engine.onContact(slide);

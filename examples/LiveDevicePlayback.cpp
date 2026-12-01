@@ -49,7 +49,7 @@ int main(int argc, char** argv) {
         const double t = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
         if (t > 5)
             break;
-        (void)engine.setEmitter(e, {.position = {200 * std::cos(t * 2), 200 * std::sin(t * 2), 0}}); // circling clockwise
+        (void)engine.setEmitter(e, {.position = {200 * cyskalyr::cos(t * 2), 200 * cyskalyr::sin(t * 2), 0}}); // circling clockwise
         engine.update(1.0 / 60.0);
         std::this_thread::sleep_for(std::chrono::milliseconds(16));
     }

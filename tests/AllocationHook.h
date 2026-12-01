@@ -10,6 +10,8 @@
 #include <new>
 #if defined(_MSC_VER)
 #include <malloc.h>
+#else
+#include <stdlib.h> // posix_memalign (std::aligned_alloc needs Android API 28)
 #endif
 namespace cyphonyr::test {
 inline thread_local bool tlRealtime = false;
@@ -37,8 +39,8 @@ inline void* hookAlloc(std::size_t size, std::size_t align, bool nothrow) {
 #if defined(_MSC_VER)
         p = _aligned_malloc(size, align);
 #else
-        const std::size_t rounded = (size + align - 1) / align * align;
-        p = std::aligned_alloc(align, rounded);
+        if (posix_memalign(&p, align, size) != 0)
+            p = nullptr;
 #endif
     }
     if (!p && !nothrow)

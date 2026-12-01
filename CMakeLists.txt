@@ -11,7 +11,7 @@ option(CYPHONYR_BUILD_DEVICE "Build CyPhonyr::Device (CyAudioCore::Devices + CyA
 option(CYPHONYR_BUILD_TESTS "Build the offline deterministic regression executables" OFF)
 option(CYPHONYR_BUILD_MEASUREMENTS "Build the explicit CPU measurement executable" OFF)
 option(CYPHONYR_BUILD_EXAMPLES "Build the examples" OFF)
-option(CYPHONYR_SANITIZE_ADDRESS "Instrument validation builds with AddressSanitizer" OFF)
+option(CYPHONYR_SANITIZE_ADDRESS "Instrument validation builds with AddressSanitizer (+ UBSan except with cl)" OFF)
 # Future optional bridges: kept OFF until CyKive / CyFold / Cyphys are finalised.
 option(CYPHONYR_ENABLE_CYKIVE "Build CyPhonyr::CyKive (SoundBank serialisation through CyKive)" OFF)
 option(CYPHONYR_ENABLE_CYFOLD "Build CyPhonyr::CyFold (payload compression through CyFold)" OFF)
@@ -24,8 +24,28 @@ set(CYPHONYR_CYAUDIOCORE_SOURCE_DIR "" CACHE PATH "Optional CyAudioCore source c
 # Dependencies: CySkalyr (math), CyDSP (required) and CyAudioCore Devices/Files (Device target)
 # ---------------------------------------------------------------------------
 # CySkalyr is always an installed package (static or shared, never both in one process); it brings
-# CySokl itself. Point CMAKE_PREFIX_PATH at both prefixes (scripts/deps.py resolves them).
-find_package(CySkalyr 0.6 CONFIG REQUIRED)
+# CySokl itself. Point CMAKE_PREFIX_PATH at both prefixes (scripts/deps.py builds them from the
+# last commit of each library).
+find_package(CySkalyr 0.7 CONFIG REQUIRED)
+
+if(CYPHONYR_SANITIZE_ADDRESS)
+    # Every library of the process is instrumented alike (MSVC's STL annotations must match).
+    set(CYDSP_SANITIZE_ADDRESS ON CACHE BOOL "" FORCE)
+    set(CYAUDIOCORE_SANITIZE_ADDRESS ON CACHE BOOL "" FORCE)
+    if(MSVC)
+        # /RTCx (default in Debug) is incompatible with ASan.
+        foreach(cfg IN ITEMS CMAKE_CXX_FLAGS_DEBUG CMAKE_CXX_FLAGS_RELWITHDEBINFO)
+            string(REGEX REPLACE "/RTC[1csu]+" "" ${cfg} "${${cfg}}")
+        endforeach()
+    endif()
+    if(MSVC AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        # clang-cl links through link.exe: name the dynamic ASan runtime (UBSan lives in it).
+        get_filename_component(_cyphonyr_llvm_bin "${CMAKE_CXX_COMPILER}" DIRECTORY)
+        file(GLOB _cyphonyr_clang_rt_dirs "${_cyphonyr_llvm_bin}/../lib/clang/*/lib/windows")
+        list(GET _cyphonyr_clang_rt_dirs 0 CYPHONYR_CLANG_RT_DIR)
+        get_filename_component(CYPHONYR_CLANG_RT_DIR "${CYPHONYR_CLANG_RT_DIR}" ABSOLUTE)
+    endif()
+endif()
 
 if(NOT TARGET CyDSP::CyDSP)
     if(CYPHONYR_CYDSP_SOURCE_DIR)
@@ -65,11 +85,16 @@ function(cyphonyr_warnings target)
         target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
     endif()
     if(CYPHONYR_SANITIZE_ADDRESS)
-        if(MSVC)
+        if(MSVC AND NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang") # cl: ASan only (no UBSan)
             target_compile_options(${target} PRIVATE /fsanitize=address /Zi)
             target_link_options(${target} PRIVATE /DEBUG /INCREMENTAL:NO)
-        else()
-            target_compile_options(${target} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        elseif(MSVC) # clang-cl: ASan + UBSan, needs the release CRT (Release / RelWithDebInfo)
+            target_compile_options(${target} PRIVATE -fsanitize=address,undefined -fno-sanitize-recover=all /Oy-)
+            target_link_options(${target} PRIVATE "/LIBPATH:${CYPHONYR_CLANG_RT_DIR}" clang_rt.asan_dynamic-x86_64.lib
+                                /wholearchive:clang_rt.asan_dynamic_runtime_thunk-x86_64.lib)
+        else() # GCC / Clang: ASan + UBSan, the first UB report fails the test
+            target_compile_options(${target} PRIVATE -fsanitize=address,undefined -fno-sanitize-recover=all
+                                   -fno-omit-frame-pointer)
             target_link_options(${target} PRIVATE -fsanitize=address,undefined)
         endif()
     endif()

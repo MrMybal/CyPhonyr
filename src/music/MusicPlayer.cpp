@@ -292,7 +292,9 @@ void MusicPlayer::renderStingers(std::uint64_t clock, std::size_t n, MixerGraph&
         const std::size_t offset = s.start > clock ? std::size_t(s.start - clock) : 0;
         const std::size_t count = n - offset;
         const double remaining = double(s.asset->frames) - s.position;
-        const std::size_t frames = std::size_t(cyskalyr::min(double(count), cyskalyr::ceil(remaining / s.asset->rateRatio)));
+        // ceilToI64 is defined for every input; the clamp keeps an overrun stem (remaining < 0) at 0 frames.
+        const std::size_t frames = std::size_t(
+            cyskalyr::clamp(cyskalyr::ceilToI64(remaining / s.asset->rateRatio), std::int64_t{0}, std::int64_t(count)));
         for (std::size_t i = 0; i < frames; ++i)
             stemGain_[i] = s.gain;
         if (frames)

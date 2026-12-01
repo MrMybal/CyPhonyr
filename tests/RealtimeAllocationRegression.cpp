@@ -25,8 +25,9 @@ CY_TEST(hookDetectsAllocations) {
     const auto before = realtimeAllocations.load();
     {
         RealtimeScope scope;
-        auto* p = new int(3);
-        delete p;
+        // A direct call: a new-expression paired with its delete may be elided (Clang does).
+        void* p = ::operator new(sizeof(int));
+        ::operator delete(p);
     }
     CY_CHECK(realtimeAllocations.load() == before + 1);
     realtimeAllocations = 0;
@@ -41,7 +42,7 @@ CY_TEST(voicePoolAndMixerRenderWithoutAllocating) {
     cfg.maxPhysicalVoices = 64;
     cfg.maxVirtualVoices = 4096;
     CY_CHECK_OK(engine.initialize(cfg));
-    Pcm loop(2, 24000, [](std::size_t ch, std::size_t i) { return float(std::sin(double(i) * (.03 + .01 * ch))) * .05f; });
+    Pcm loop(2, 24000, [](std::size_t ch, std::size_t i) { return float(cyskalyr::sin(double(i) * (.03 + .01 * ch))) * .05f; });
     CY_CHECK_OK(engine.registerSound({SoundId{"loop"}, 44100, true, 0, 0}, loop.view()));
     CY_CHECK_OK(engine.registerConcurrencyGroup({ConcurrencyGroupId{"G"}, 300, StealPolicy::stealQuietest, 0, 5}));
     SnapshotDesc snap;
@@ -120,7 +121,7 @@ CY_TEST(voicePoolAndMixerRenderWithoutAllocating) {
 CY_TEST(eventsAndMusicRenderWithoutAllocating) {
     AudioEngine engine;
     CY_CHECK_OK(engine.initialize());
-    Pcm stem(2, 96000, [](std::size_t ch, std::size_t i) { return float(std::sin(double(i) * (.02 + .005 * ch))) * .1f; });
+    Pcm stem(2, 96000, [](std::size_t ch, std::size_t i) { return float(cyskalyr::sin(double(i) * (.02 + .005 * ch))) * .1f; });
     CY_CHECK_OK(engine.registerSound({SoundId{"stem"}, 48000, false, 0, 0}, stem.view()));
     Pcm sting(1, 4800, [](std::size_t, std::size_t i) { return float(i % 100) / 1000.f; });
     CY_CHECK_OK(engine.registerSound({SoundId{"sting"}, 44100, false, 0, 0}, sting.view()));
@@ -177,7 +178,7 @@ CY_TEST(streamingRenderWithoutAllocating) {
     constexpr std::size_t frames = 96000;
     auto data = std::make_shared<std::vector<float>>(2 * frames);
     for (std::size_t i = 0; i < data->size(); ++i)
-        (*data)[i] = float(std::sin(double(i) * .01)) * .1f;
+        (*data)[i] = float(cyskalyr::sin(double(i) * .01)) * .1f;
     CY_CHECK_OK(engine.registerStreamSound({SoundId{"amb"}, 48000, true, 0, 0}, 2, frames, [=] {
         return std::make_unique<MemoryStreamSource>(data, 2, frames, 48000);
     }));
@@ -263,9 +264,9 @@ CY_TEST(fullEngineTenThousandBlocksWithoutAllocating) {
     rule.a = MaterialId{"Steel"};
     rule.cooldownMs = 0;
     CY_CHECK_OK(engine.addImpactRule(rule));
-    Pcm loop(1, 24000, [](std::size_t, std::size_t i) { return float(std::sin(double(i) * .07)) * .05f; });
+    Pcm loop(1, 24000, [](std::size_t, std::size_t i) { return float(cyskalyr::sin(double(i) * .07)) * .05f; });
     CY_CHECK_OK(engine.registerSound({SoundId{"loop"}, 48000, true, 0, 0}, loop.view()));
-    Pcm stem(2, 96000, [](std::size_t ch, std::size_t i) { return float(std::sin(double(i) * (.01 + .002 * ch))) * .05f; });
+    Pcm stem(2, 96000, [](std::size_t ch, std::size_t i) { return float(cyskalyr::sin(double(i) * (.01 + .002 * ch))) * .05f; });
     CY_CHECK_OK(engine.registerSound({SoundId{"stem"}, 48000, false, 0, 0}, stem.view()));
     for (const char* id : {"Explore", "Combat"}) {
         MusicSegmentDesc seg;
@@ -282,7 +283,7 @@ CY_TEST(fullEngineTenThousandBlocksWithoutAllocating) {
     for (int i = 0; i < 200; ++i) {
         const double r = 100 + rng.next() * 12000, a = rng.next() * 6.283185307179586;
         emitters.push_back(engine.createEmitter(
-            {.position = {r * std::cos(a), -r * std::sin(a), 100}, .velocity = {float(rng.next() * 600 - 300), 0, 0}}));
+            {.position = {r * cyskalyr::cos(a), -r * cyskalyr::sin(a), 100}, .velocity = {float(rng.next() * 600 - 300), 0, 0}}));
         VoiceDesc d;
         if (i % 2)
             d.sound = SoundId{"loop"};
@@ -306,10 +307,10 @@ CY_TEST(fullEngineTenThousandBlocksWithoutAllocating) {
         for (int k = 0; k < 8; ++k) {
             const auto idx = std::size_t(rng.next() * double(emitters.size()));
             const double r = 100 + rng.next() * 12000, a = rng.next() * 6.283185307179586;
-            (void)engine.setEmitterPosition(emitters[idx], {r * std::cos(a), -r * std::sin(a), 100});
+            (void)engine.setEmitterPosition(emitters[idx], {r * cyskalyr::cos(a), -r * cyskalyr::sin(a), 100});
         }
         CY_CHECK_OK(engine.setListener(0, {.orientation = yaw(-float(block) * .002f),
-                                           .position = {std::sin(block * .001) * 2000, 0, 0},
+                                           .position = {cyskalyr::sin(block * .001) * 2000, 0, 0},
                                            .velocity = {100, 0, 0}}));
         if (block % 37 == 0) {
             ContactImpactEvent ev;

@@ -39,7 +39,7 @@ CY_TEST(twoThousandEmittersThirtyTwoVoices) {
     std::vector<DVec3> pos;
     for (int i = 0; i < 2000; ++i) {
         const double r = 200 + rng.next() * 80000, a = rng.next() * 6.283185307179586; // cm
-        const DVec3 p{r * std::cos(a), -r * std::sin(a), 0};
+        const DVec3 p{r * cyskalyr::cos(a), -r * cyskalyr::sin(a), 0};
         auto e = engine.createEmitter({.position = p});
         CY_CHECK(e.valid());
         VoiceDesc d = sine(220 + float(i % 50) * 7, .05f);
@@ -293,7 +293,7 @@ CY_TEST(oneShotEndsAndSoundUnregisters) {
     CY_CHECK_OK(engine.initialize(smallConfig(4)));
     Pcm click(1, 4800, [](std::size_t, std::size_t i) { return i < 10 ? .5f : 0.f; });
     CY_CHECK_OK(engine.registerSound({SoundId{"click"}, 48000, false, 0, 0}, click.view()));
-    Pcm loop(1, 4800, [](std::size_t, std::size_t i) { return float(std::sin(i * .05)); });
+    Pcm loop(1, 4800, [](std::size_t, std::size_t i) { return float(cyskalyr::sin(i * .05)); });
     CY_CHECK_OK(engine.registerSound({SoundId{"loop"}, 48000, true, 0, 0}, loop.view()));
     VoiceDesc d;
     d.sound = SoundId{"click"};

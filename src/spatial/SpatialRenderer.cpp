@@ -83,7 +83,8 @@ Status SpatialRenderer::prepare(const SpatializerConfig& cfg, OutputMode mode, d
     channels_ = outputChannelCount(mode);
     rate_ = rate;
     block_ = block;
-    transitionFrames_ = std::max<std::uint32_t>(1, std::uint32_t(cfg.directionTransitionMs * 1e-3 * rate + .5));
+    transitionFrames_ = std::uint32_t(cyskalyr::clamp(cyskalyr::roundToI64(cfg.directionTransitionMs * 1e-3 * rate),
+                                                      std::int64_t{1}, std::int64_t{1} << 30));
     maxPaths_ = std::min<std::size_t>(acoustics.reflectionsPerVoice, maxReflectionsPerVoice);
     neuralCos_ = cyskalyr::sinCosDegrees(cyskalyr::clamp(cfg.neuralUpdateDegrees, 0.f, 45.f)).cos;
     const cydsp::ProcessSpec mono{rate, block, 1};

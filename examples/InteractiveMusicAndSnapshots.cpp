@@ -12,7 +12,7 @@ namespace {
 BankSound tone(const char* id, double hz, float amp, std::size_t frames, SoundStorage storage = SoundStorage::ram) {
     std::vector<float> l(frames), r(frames);
     for (std::size_t i = 0; i < frames; ++i) {
-        l[i] = amp * float(std::sin(6.283185307179586 * hz * double(i) / 48000.0));
+        l[i] = amp * float(cyskalyr::sin(6.283185307179586 * hz * double(i) / 48000.0));
         r[i] = l[i] * .8f;
     }
     const float* p[2] = {l.data(), r.data()};

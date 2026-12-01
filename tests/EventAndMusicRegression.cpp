@@ -373,8 +373,8 @@ struct MusicWorld {
 CY_TEST(stemsAreSampleSynchronous) {
     MusicWorld m;
     constexpr std::size_t len = 96000;
-    Pcm up(1, len, [](std::size_t, std::size_t i) { return float(std::sin(double(i) * .01)) * .4f; });
-    Pcm down(1, len, [](std::size_t, std::size_t i) { return -float(std::sin(double(i) * .01)) * .4f; });
+    Pcm up(1, len, [](std::size_t, std::size_t i) { return float(cyskalyr::sin(double(i) * .01)) * .4f; });
+    Pcm down(1, len, [](std::size_t, std::size_t i) { return -float(cyskalyr::sin(double(i) * .01)) * .4f; });
     CY_CHECK_OK(m.engine.registerSound({SoundId{"up"}, 48000, false, 0, 0}, up.view()));
     CY_CHECK_OK(m.engine.registerSound({SoundId{"down"}, 48000, false, 0, 0}, down.view()));
     MusicSegmentDesc seg;

@@ -38,9 +38,9 @@ SoundBankData sampleBank() {
     b.id = BankId{"Bank_Main"};
     b.name = "Main bank";
     b.contentVersion = 7;
-    b.sounds.push_back(planarSound(SoundId{"beep"}, 1, 4800, [](std::size_t, std::size_t i) { return float(std::sin(double(i) * .1)) * .5f; }));
+    b.sounds.push_back(planarSound(SoundId{"beep"}, 1, 4800, [](std::size_t, std::size_t i) { return float(cyskalyr::sin(double(i) * .1)) * .5f; }));
     b.sounds.push_back(planarSound(SoundId{"pad"}, 2, 9600, [](std::size_t ch, std::size_t i) { return float(i % 200) / 400.f * (ch ? -1.f : 1.f); }, SampleFormat::int16));
-    b.sounds.push_back(planarSound(SoundId{"music"}, 2, 96000, [](std::size_t ch, std::size_t i) { return float(std::sin(double(i) * (.01 + ch * .002))) * .2f; }, SampleFormat::float32, SoundStorage::stream, true));
+    b.sounds.push_back(planarSound(SoundId{"music"}, 2, 96000, [](std::size_t ch, std::size_t i) { return float(cyskalyr::sin(double(i) * (.01 + ch * .002))) * .2f; }, SampleFormat::float32, SoundStorage::stream, true));
     CueBuilder c(CueId{"Beep"});
     const auto w = c.wave(SoundId{"beep"}, -3, 1);
     const auto p = c.procedural({ProceduralKind::sine, 440, .1f});
@@ -166,7 +166,7 @@ CY_TEST(nativeBankRoundTripIsLossless) {
     CY_CHECK(back.snapshots[0].buses[0].lowpassHz == 300);
     std::vector<float> pcm;
     CY_CHECK_OK(back.sounds[0].decode(pcm));
-    CY_CHECK(pcm.size() == 4800 && pcm[10] == float(std::sin(1.0)) * .5f); // float32 bit exact
+    CY_CHECK(pcm.size() == 4800 && pcm[10] == float(cyskalyr::sin(1.0)) * .5f); // float32 bit exact
     CY_CHECK_OK(back.sounds[1].decode(pcm));
     CY_CHECK_NEAR(pcm[150], 150.f / 400.f, 1.f / 32767.f); // int16 quantisation bound
 }
@@ -464,7 +464,7 @@ CY_TEST(resampledStreamsFollowRatePitchAndDoppler) {
         constexpr std::size_t frames = 441000; // 10 s at 44.1 kHz
         auto data = std::make_shared<std::vector<float>>(2 * frames);
         for (std::size_t i = 0; i < frames; ++i)
-            (*data)[i] = (*data)[frames + i] = float(std::sin(6.283185307179586 * 1000.0 * double(i) / 44100.0)) * .3f;
+            (*data)[i] = (*data)[frames + i] = float(cyskalyr::sin(6.283185307179586 * 1000.0 * double(i) / 44100.0)) * .3f;
         (void)engine.registerStreamSound({SoundId{"tone"}, 44100, false, 0, 0}, 2, frames, [=] {
             return std::make_unique<MemoryStreamSource>(data, 2, frames, 44100);
         });

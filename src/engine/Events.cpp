@@ -386,7 +386,7 @@ Status AudioEngine::registerMusicSegment(const MusicSegmentDesc& d) {
         seg->stemCount = std::uint32_t(d.stems.size());
         const auto* first = seg->stems[0];
         seg->lengthFrames = d.lengthBeats > 0 ? seg->tempo.frameAtBeat(d.lengthBeats)
-                                              : std::uint64_t(cyskalyr::round(double(first->frames) / first->rateRatio));
+                                              : std::uint64_t(cyskalyr::roundToI64(double(first->frames) / first->rateRatio));
         if (!seg->lengthFrames)
             return Status::invalid_argument;
         seg->exitFrame = d.exitCueBeat > 0 ? std::min(seg->lengthFrames, seg->tempo.frameAtBeat(d.exitCueBeat))

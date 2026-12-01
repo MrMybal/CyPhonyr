@@ -25,6 +25,9 @@ struct Geometry {
     std::uint32_t listener = 0;
 };
 
+// Scalar on purpose: cyskalyr::worldToCameraRelative over every voice at once (same bits) was
+// measured at no gain in update() (2000 emitters: p50 380.8 against 380.7 us); the subtraction is
+// about 1 ns of the ~190 ns each voice costs.
 [[nodiscard]] inline Geometry relativeGeometry(const ListenerState& l, const EmitterState& e,
                                                std::uint32_t listenerIndex = 0) noexcept {
     Geometry g;

@@ -40,6 +40,9 @@ Status EngineImpl::initialize(const EngineConfig& c) {
         listeners[i].active = false;
     (void)voicePool.prepare(c.maxVirtualVoices);
     voices.resize(c.maxVirtualVoices);
+    busGains.resize(c.mixer.buses.size());
+    for (std::size_t i = 0; i < busGains.size(); ++i)
+        busGains[i] = dbToGain(c.mixer.buses[i].volumeDb);
     denseVoices.reserve(c.maxVirtualVoices);
     freeSlots.resize(c.maxPhysicalVoices);
     for (std::uint32_t i = 0; i < c.maxPhysicalVoices; ++i)

@@ -18,6 +18,43 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def visual_studio_root() -> Path | None:
+    vswhere = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Microsoft Visual Studio/Installer/vswhere.exe"
+    if not vswhere.exists():
+        return None
+    out = subprocess.run([str(vswhere), "-latest", "-products", "*", "-property", "installationPath"],
+                         capture_output=True, text=True, check=False).stdout.strip()
+    return Path(out) if out else None
+
+
+_MSVC_ENV: dict | None = None
+
+
+def msvc_environment() -> dict:
+    """The x64 developer environment (vcvars64) plus Visual Studio's LLVM and Ninja: what clang-cl
+    needs when CMake drives it through Ninja instead of MSBuild."""
+    global _MSVC_ENV
+    if _MSVC_ENV is None:
+        env = dict(os.environ)
+        vs = visual_studio_root()
+        if vs is None:
+            sys.exit("Visual Studio not found (vswhere)")
+        vcvars = vs / "VC" / "Auxiliary" / "Build" / "vcvars64.bat"
+        out = subprocess.run(f'cmd /s /c ""{vcvars}" >nul && set"', capture_output=True, text=True, shell=True,
+                             check=True)
+        for line in out.stdout.splitlines():
+            key, sep, value = line.partition("=")
+            if sep:
+                env[key] = value
+        key = next((k for k in env if k.upper() == "PATH"), "PATH")
+        extra = [vs / "VC" / "Tools" / "Llvm" / "x64" / "bin",
+                 vs / "Common7" / "IDE" / "CommonExtensions" / "Microsoft" / "CMake" / "Ninja",
+                 vs / "Common7" / "IDE" / "CommonExtensions" / "Microsoft" / "CMake" / "CMake" / "bin"]
+        env[key] = os.pathsep.join([str(x) for x in extra if x.exists()] + [env.get(key, "")])
+        _MSVC_ENV = env
+    return _MSVC_ENV
+
+
 def find_cmake() -> str:
     exe = shutil.which("cmake")
     if exe:

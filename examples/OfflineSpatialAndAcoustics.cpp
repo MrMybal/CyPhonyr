@@ -52,7 +52,7 @@ int main() {
     std::vector<EmitterHandle> emitters;
     for (int i = 0; i < 24; ++i) {
         const double a = i * 0.2618, r = 300 + i * 400.0; // a spiral turning to the left
-        emitters.push_back(engine.createEmitter({.position = origin + cyskalyr::DVec3{r * std::cos(a), -r * std::sin(a), 0}}));
+        emitters.push_back(engine.createEmitter({.position = origin + cyskalyr::DVec3{r * cyskalyr::cos(a), -r * cyskalyr::sin(a), 0}}));
         VoiceDesc d;
         d.procedural = {i % 3 ? ProceduralKind::sine : ProceduralKind::noise, 200.f + 40.f * float(i), .05f};
         d.emitter = emitters.back();

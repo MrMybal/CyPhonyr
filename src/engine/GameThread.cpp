@@ -47,7 +47,7 @@ float bandsToLowpass(float low, float high) noexcept {
     if (r >= .98f)
         return 0.f;
     r = cyskalyr::max(r, 1e-4f);
-    const float fc = 8000.f / cyskalyr::pow(1.f / (r * r) - 1.f, .25f);
+    const float fc = 8000.f / cyskalyr::sqrt(cyskalyr::sqrt(1.f / (r * r) - 1.f)); // x^(1/4)
     return cyskalyr::clamp(fc, 80.f, 20000.f);
 }
 float combineLowpass(float a, float b) noexcept {
@@ -86,7 +86,7 @@ void EngineImpl::refreshVoice(GameVoice& v) noexcept {
     v.mode = chooseMode(v);
     AudibilityInputs in;
     in.voiceGain = v.baseGain;
-    in.busGain = dbToGain(config.mixer.buses[std::size_t(v.bus)].volumeDb);
+    in.busGain = busGains[std::size_t(v.bus)]; // one pow per bus change, not per voice and update
     in.distanceGain = v.distanceGain;
     in.occlusionGain = v.occlusionGain;
     in.priority = v.desc.priority;
@@ -724,6 +724,7 @@ Status AudioEngine::setBusVolume(BusId id, float db, float rampMs) noexcept {
     if (bus < 0)
         return Status::not_found;
     e.config.mixer.buses[std::size_t(bus)].volumeDb = db; // scoring estimate
+    e.busGains[std::size_t(bus)] = dbToGain(db);
     Command c;
     c.type = CommandType::busVolume;
     c.bus = {std::uint16_t(bus), db, e.framesFromMs(rampMs)};

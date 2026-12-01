@@ -28,9 +28,9 @@ import tarfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build import ROOT, find_cmake  # noqa: E402
+from build import ROOT, find_cmake, msvc_environment  # noqa: E402
 
-REQUIRED = {"CySokl": (0, 2), "CySkalyr": (0, 6)}
+REQUIRED = {"CySokl": (0, 2), "CySkalyr": (0, 7)}
 WINDOWS = platform.system() == "Windows"
 ANDROID_ABI, ANDROID_API = "arm64-v8a", "android-24"
 
@@ -106,11 +106,18 @@ def default_toolchain() -> str:
     return "msvc" if WINDOWS else "gcc"
 
 
+def toolchain_environment(toolchain: str) -> dict:
+    """Environment the toolchain's CMake / compiler must run in (vcvars64 for clang-cl)."""
+    return msvc_environment() if toolchain == "clang-cl" else dict(os.environ)
+
+
 def generator_args(toolchain: str, config: str) -> list[str]:
     """CMake configure arguments selecting the compiler of a toolchain."""
-    if toolchain in ("msvc", "clang-cl"):
-        args = ["-G", "Visual Studio 17 2022", "-A", "x64"]
-        return args + (["-T", "ClangCL"] if toolchain == "clang-cl" else [])
+    if toolchain == "msvc":
+        return ["-G", "Visual Studio 17 2022", "-A", "x64"]
+    if toolchain == "clang-cl":  # Ninja + clang-cl inside vcvars64 (MSBuild's ClangCL toolset is optional)
+        return ["-G", "Ninja", "-DCMAKE_C_COMPILER=clang-cl", "-DCMAKE_CXX_COMPILER=clang-cl",
+                f"-DCMAKE_BUILD_TYPE={config}"]
     ninja = ["-G", "Ninja"] if shutil.which("ninja") else []
     if toolchain == "android":
         ndk = find_ndk()
@@ -141,9 +148,10 @@ def build_variant(name: str, commit: str, source: Path, variant: Path, config: s
     if prefix_path:
         cmd.append("-DCMAKE_PREFIX_PATH=" + ";".join(p.as_posix() for p in prefix_path))
         cmd.append("-DCMAKE_FIND_ROOT_PATH=" + ";".join(p.as_posix() for p in prefix_path))  # Android sysroot
+    env = toolchain_environment(toolchain)
     for step in (cmd, [cmake, "--build", variant / "build", "--config", config, "--parallel"],
                  [cmake, "--install", variant / "build", "--config", config, "--prefix", prefix]):
-        proc = subprocess.run([str(c) for c in step], capture_output=True, text=True, errors="replace")
+        proc = subprocess.run([str(c) for c in step], capture_output=True, text=True, errors="replace", env=env)
         if proc.returncode != 0:
             print((proc.stdout + proc.stderr)[-6000:], file=sys.stderr)
             sys.exit(f"error: building {name} failed ({proc.returncode})")

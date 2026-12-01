@@ -211,6 +211,7 @@ struct EngineImpl {
     std::vector<float> scratchScores;
     std::vector<std::uint8_t> scratchAudible, scratchPhysical, scratchSelected;
     std::vector<ConcurrencyCandidate> scratchCandidates;
+    std::vector<float> busGains; // dbToGain(config.mixer.buses[i].volumeDb), kept in step by setBusVolume
     Telemetry lastTelemetry;
     std::uint64_t promotions = 0, demotions = 0;
     // events
@@ -317,7 +318,8 @@ struct EngineImpl {
     void releaseInstance(std::uint32_t index) noexcept;
     [[nodiscard]] CueContext contextFor(const detail::GameInstance&) const noexcept;
     [[nodiscard]] std::uint32_t framesFromMs(float ms) const noexcept {
-        return ms <= 0 ? 0u : std::uint32_t(ms * 0.001 * config.sampleRate + .5);
+        return ms <= 0 ? 0u : std::uint32_t(cyskalyr::min(cyskalyr::roundToI64(ms * 0.001 * config.sampleRate),
+                                                          std::int64_t{0xffffffff}));
     }
 
     // ---- audio thread (AudioThread.cpp) ----

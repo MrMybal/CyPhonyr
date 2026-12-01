@@ -2,12 +2,23 @@
 #include "cyphonyr/voices/Concurrency.h"
 #include "cyphonyr/voices/Virtualizer.h"
 #include <algorithm>
+#include <array>
 #include <cyskalyr/core/Math.h>
 #include <cyskalyr/core/Scalar.h>
 #include <new>
 namespace cyphonyr {
+namespace {
+// 2^((p - 128) / 16) for the 256 priorities, evaluated at compile time: CySkalyr's exact exp2 gives
+// the same bits there as at run time, and the scoring of every voice at every update reads a table.
+constexpr std::array<float, 256> priorityWeights = [] {
+    std::array<float, 256> table{};
+    for (int p = 0; p < 256; ++p)
+        table[std::size_t(p)] = cyskalyr::exp2((float(p) - 128.f) / 16.f);
+    return table;
+}();
+} // namespace
 float priorityWeight(std::uint8_t priority) noexcept {
-    return cyskalyr::exp2((float(priority) - 128.f) / 16.f);
+    return priorityWeights[priority];
 }
 float audibility(const AudibilityInputs& in) noexcept {
     return cyskalyr::max(0.f, in.voiceGain * in.busGain * in.distanceGain * in.occlusionGain);

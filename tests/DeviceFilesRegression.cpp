@@ -30,7 +30,7 @@ std::filesystem::path writeWav() {
     cydsp::AudioBuffer<float> buf;
     (void)buf.resize(2, 96000);
     for (std::size_t i = 0; i < 96000; ++i) {
-        buf.block().channel(0)[i] = float(std::sin(double(i) * .03)) * .4f;
+        buf.block().channel(0)[i] = float(cyskalyr::sin(double(i) * .03)) * .4f;
         buf.block().channel(1)[i] = float(i % 1000) / 4000.f;
     }
     for (std::size_t at = 0; at < 96000; at += 4000) { // writer blocks are bounded (4096)

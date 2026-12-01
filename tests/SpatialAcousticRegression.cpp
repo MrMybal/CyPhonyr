@@ -154,7 +154,7 @@ CY_TEST(vbapSurroundRouting) {
     AudioEngine engine;
     CY_CHECK_OK(engine.initialize(config(OutputMode::surround51)));
     CY_CHECK(engine.outputChannels() == 6);
-    const auto e = engine.createEmitter({.position = {500 * std::cos(.5236), -500 * std::sin(.5236), 0}}); // front left
+    const auto e = engine.createEmitter({.position = {500 * cyskalyr::cos(.5236), -500 * cyskalyr::sin(.5236), 0}}); // front left
     const auto id = engine.playVoice(sineAt(e, 300, .5f));
     Session s(engine, .6);
     s.runUntil(.3);
@@ -162,7 +162,7 @@ CY_TEST(vbapSurroundRouting) {
     const double l = channelEnergy(s, 0, .1, .3);
     for (std::size_t ch = 1; ch < 6; ++ch)
         CY_CHECK(toDb(std::sqrt(channelEnergy(s, ch, .1, .3) / l)) < -20);
-    CY_CHECK_OK(engine.setEmitterPosition(e, {500 * std::cos(1.9199), 500 * std::sin(1.9199), 0})); // 110 deg right
+    CY_CHECK_OK(engine.setEmitterPosition(e, {500 * cyskalyr::cos(1.9199), 500 * cyskalyr::sin(1.9199), 0})); // 110 deg right
     s.runUntil(.6);
     const double rs = channelEnergy(s, 5, .45, .6);
     for (std::size_t ch = 0; ch < 5; ++ch)
