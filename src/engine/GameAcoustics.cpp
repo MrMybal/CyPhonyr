@@ -2,6 +2,7 @@
 // Game thread: geometric acoustics (ray budget, occlusion, diffraction, portals, rooms ->
 // reverb) and physics audio (impacts / sliding contacts -> ContactExciter voices or cues).
 #include "core/DspFrame.h"
+#include "core/Trace.h"
 #include "engine/EngineImpl.h"
 #include <algorithm>
 #include <new>
@@ -23,6 +24,7 @@ SpatialMode EngineImpl::chooseMode(const GameVoice& v) const noexcept {
 }
 
 void EngineImpl::updateAcoustics() noexcept {
+    CYPHONYR_TRACE_SCOPE("Acoustics.update");
     const auto& ac = config.acoustics;
     const float k = ac.occlusionSmoothingMs > 0 ? 1.f - float(cyskalyr::exp(-lastDt * 1000.0 / ac.occlusionSmoothingMs)) : 1.f;
     std::uint32_t occluded = 0, diffracted = 0, reflecting = 0;
@@ -213,6 +215,7 @@ PlayingId EngineImpl::startContactVoice(const ImpactSoundRule& rule, const Physi
 }
 
 void EngineImpl::updatePhysics() noexcept {
+    CYPHONYR_TRACE_SCOPE("Physics.update");
     for (auto it = slides.begin(); it != slides.end();) {
         auto& sl = it->second;
         if (!voiceFor(sl.voice)) {

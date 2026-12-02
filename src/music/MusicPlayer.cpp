@@ -3,6 +3,7 @@
 // sample-exact clock, horizontal transitions quantised on the TempoMap, post-exit tails and
 // stingers. Real-time safe: everything is preallocated in prepare().
 #include "music/MusicPlayer.h"
+#include "core/Trace.h"
 #include "engine/SoundAsset.h"
 #include <cyskalyr/core/Scalar.h>
 #include <algorithm>
@@ -307,6 +308,7 @@ void MusicPlayer::renderStingers(std::uint64_t clock, std::size_t n, MixerGraph&
 
 void MusicPlayer::render(std::uint64_t clock, std::size_t n, MixerGraph& mixer,
                          CommandQueue<Notification>& out) noexcept {
+    CYPHONYR_TRACE_SCOPE("Audio.music");
     std::size_t split = n;
     if (pending_.active) {
         if (pending_.at < clock)

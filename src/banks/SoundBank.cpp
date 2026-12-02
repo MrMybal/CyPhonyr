@@ -1,5 +1,6 @@
 // Copyright (c) 2026 MrMybal CyberAlien. SPDX-License-Identifier: MIT
 #include "cyphonyr/banks/SoundBank.h"
+#include "core/Trace.h"
 #include <algorithm>
 #include <array>
 #include <cyskalyr/core/Scalar.h>
@@ -100,6 +101,7 @@ IPayloadCompressor* CompressorRegistry::find(std::uint32_t id) const noexcept {
 
 Status saveBankFile(const SoundBankData& bank, const std::filesystem::path& path, ISoundBankCodec* codec,
                     IPayloadCompressor* compressor) {
+    CYPHONYR_TRACE_SCOPE("Banks.writeFile");
     NativeBankCodec native;
     if (!codec)
         codec = &native;
@@ -128,6 +130,7 @@ Status saveBankFile(const SoundBankData& bank, const std::filesystem::path& path
 
 Status loadBankFile(const std::filesystem::path& path, SoundBankData& out, ISoundBankCodec* codec,
                     const CompressorRegistry& compressors) {
+    CYPHONYR_TRACE_SCOPE("Banks.readFile");
     NativeBankCodec native;
     if (!codec)
         codec = &native;

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 MrMybal CyberAlien. SPDX-License-Identifier: MIT
 #include "cyphonyr/engine/AudioEngine.h"
+#include "core/Trace.h"
 #include "core/DspFrame.h"
 #include "engine/EngineImpl.h"
 #include <algorithm>
@@ -127,6 +128,7 @@ AudioEngine::~AudioEngine() {
 }
 
 Status AudioEngine::initialize(const EngineConfig& config) {
+    CYPHONYR_TRACE_SCOPE("Engine.initialize");
     if (impl_)
         return Status::already_initialized;
     try {
@@ -144,6 +146,7 @@ Status AudioEngine::initialize(const EngineConfig& config) {
 }
 
 void AudioEngine::shutdown() noexcept {
+    CYPHONYR_TRACE_SCOPE("Engine.shutdown");
     impl_.reset();
 }
 bool AudioEngine::initialized() const noexcept {
@@ -172,6 +175,7 @@ Status AudioEngine::setDebugTone(double frequencyHz, float gainDb) noexcept {
 }
 
 Status AudioEngine::renderAudioBlock(cydsp::AudioBlock<float> out) noexcept {
+    CYPHONYR_TRACE_SCOPE("Audio.render");
     if (!impl_)
         return Status::not_initialized;
     if (!out.isValid() || out.channels() != impl_->channels)
@@ -188,6 +192,7 @@ Status AudioEngine::renderAudioBlock(cydsp::AudioBlock<float> out) noexcept {
 }
 
 Status AudioEngine::renderOffline(cydsp::AudioBuffer<float>& out, std::size_t numFrames) noexcept {
+    CYPHONYR_TRACE_SCOPE("Audio.renderOffline");
     if (!impl_)
         return Status::not_initialized;
     if (numFrames == 0)

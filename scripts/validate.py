@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 MrMybal CyberAlien. SPDX-License-Identifier: MIT
-"""Full CyPhonyr validation (offline, no sound card, no network):
+"""Full CyPhonyr validation (offline audio, no sound card):
+The optional --trace mode may fetch CyInsightLib during its first configuration.
 
   0. build the CySkalyr + CySokl packages from their last commit (scripts/deps.py: static or
      --shared, never mixed; instrumented too with --asan)
@@ -90,6 +91,7 @@ def main() -> int:
     p.add_argument("--shared", action="store_true", help="link the shared CySkalyr / CySokl packages")
     p.add_argument("--asan", action="store_true", help="AddressSanitizer (+ UBSan except with msvc)")
     p.add_argument("--measure", action="store_true", help="also run cyphonyr_measurements")
+    p.add_argument("--trace", action="store_true", help="validate CyInsightLib tracing and installed runtime")
     p.add_argument("--fresh", action="store_true", help="delete the build directory first")
     args = p.parse_args()
     global BUILD_ENV
@@ -103,6 +105,7 @@ def main() -> int:
     parts += [args.config.lower()] if args.config != "Release" else []
     parts += ["shared"] if args.shared else []
     parts += ["asan"] if args.asan else []
+    parts += ["trace"] if args.trace else []
     variant = "".join("-" + x for x in parts)
     build = ROOT / "build" / (("android-arm64" + variant.replace("-android", "")) if android else preset + variant)
     if not WINDOWS:  # build/ may be shared with a Windows checkout (WSL): keep logs and prefixes apart
@@ -112,6 +115,7 @@ def main() -> int:
     if args.fresh and build.exists():
         shutil.rmtree(build)
     report = {"toolchain": args.toolchain, "config": args.config, "shared": args.shared, "asan": args.asan,
+              "trace": args.trace,
               "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
 
     deps = prefixes(args.config, args.shared, args.asan, args.toolchain)
@@ -133,6 +137,7 @@ def main() -> int:
         if args.toolchain in ("gcc", "clang"):
             configure.append("-DCMAKE_CXX_COMPILER=" + ("clang++" if args.toolchain == "clang" else "g++"))
     configure += [f"-DCMAKE_PREFIX_PATH={prefix_path}", f"-DCYPHONYR_SANITIZE_ADDRESS={'ON' if args.asan else 'OFF'}"]
+    configure += [f"-DCYPHONYR_TRACE={'ON' if args.trace else 'OFF'}"]
     run(configure, logs / "configure.log")
     _, out = run([cmake, "--build", build, "--config", args.config, "--parallel"], logs / "build.log")
     own = [l for l in out.splitlines() if re.search(r"warning", l, re.I) and "_deps" not in l
@@ -144,6 +149,8 @@ def main() -> int:
     run_env = dict(BUILD_ENV)
     if WINDOWS:
         extra = runtime_dirs(deps) + (sanitizer_runtime_dirs(build) if args.asan else [])
+        if args.trace:
+            extra.append(executable(build, args.config, "TraceCapture").parent)
         run_env["PATH"] = os.pathsep.join([*(str(d) for d in extra), run_env.get("PATH", "")])
     if args.asan:
         run_env["ASAN_OPTIONS"] = "detect_leaks=" + ("0" if WINDOWS else "1") + ":abort_on_error=1"

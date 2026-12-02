@@ -1,5 +1,6 @@
 // Copyright (c) 2026 MrMybal CyberAlien. SPDX-License-Identifier: MIT
 #include "mixer/MixerGraph.h"
+#include "core/Trace.h"
 #include "cyphonyr/core/Types.h"
 #include <algorithm>
 #include <cyskalyr/core/Math.h>
@@ -386,6 +387,7 @@ void MixerGraph::advanceSnapshots(std::size_t frames) noexcept {
 }
 
 Status MixerGraph::process(cydsp::AudioBlock<float> out) noexcept {
+    CYPHONYR_TRACE_SCOPE("Audio.mix");
     const std::size_t n = frames_;
     if (out.frames() != n || out.channels() != channels_)
         return Status::invalid_argument;

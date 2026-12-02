@@ -1,5 +1,6 @@
 // Copyright (c) 2026 MrMybal CyberAlien. SPDX-License-Identifier: MIT
 #include "cyphonyr/device/AudioDeviceHost.h"
+#include "core/Trace.h"
 #include <cyaudio/io/AudioDevice.h>
 #include <algorithm>
 namespace cyphonyr {
@@ -10,9 +11,11 @@ struct AudioDeviceHost::State {
     bool open = false;
     static cyaudio::Status callback(void* user, cydsp::AudioBlock<const float>,
                                     cydsp::AudioBlock<float> out, std::uint64_t) noexcept {
+        CYPHONYR_TRACE_SCOPE("Device.callback");
         auto* self = static_cast<State*>(user);
         const auto s = self->engine->renderAudioBlock(out);
         if (s != Status::ok) {
+            CYPHONYR_TRACE_LOG(Error, "Device", "Audio callback render failed");
             for (std::size_t ch = 0; ch < out.channels(); ++ch)
                 for (auto& v : out.channel(ch))
                     v = 0;
@@ -45,6 +48,7 @@ Status AudioDeviceHost::enumerateOutputs(std::vector<OutputDeviceInfo>& out, boo
 }
 
 Status AudioDeviceHost::open(AudioEngine& engine, const DeviceHostConfig& config) {
+    CYPHONYR_TRACE_SCOPE("Device.open");
     if (!engine.initialized())
         return Status::not_initialized;
     if (state_->open)
@@ -76,11 +80,13 @@ Status AudioDeviceHost::open(AudioEngine& engine, const DeviceHostConfig& config
 }
 
 Status AudioDeviceHost::start() noexcept {
+    CYPHONYR_TRACE_SCOPE("Device.start");
     if (!state_->open)
         return Status::not_initialized;
     return state_->device.start() == cyaudio::Status::ok ? Status::ok : Status::device_error;
 }
 Status AudioDeviceHost::stop() noexcept {
+    CYPHONYR_TRACE_SCOPE("Device.stop");
     if (!state_->open)
         return Status::not_initialized;
     return state_->device.stop() == cyaudio::Status::ok ? Status::ok : Status::device_error;

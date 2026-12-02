@@ -38,6 +38,8 @@ CyPhonyr shares Cyngine's frame, units and math types through CySkalyr: +X forwa
 - **Acoustics and contacts:** occlusion, diffraction, portals, rooms, early reflections, impacts and persistent sliding.
 - **Content:** native `.cybank` files, CRC validation, deferred unloading and read-ahead streaming with resampling, pitch and Doppler.
 
+- **Optional diagnostics:** [CyInsightLib integration](docs/CyInsightIntegration.md) for CPU scopes, voice/mixer/queue metrics and application-owned `.cytrace` capture.
+
 ---
 
 ## Installation
@@ -107,6 +109,7 @@ CyPhonyr uses the [MIT license](LICENSE), copyright © 2026 MrMybal CyberAlien. 
 | CySkalyr, CySokl | MIT | Required math, frame, units and random numbers |
 | [CyDSP](https://github.com/MrMybal/CyDSP) | [MIT](https://github.com/MrMybal/CyDSP/blob/main/LICENSE) and [component notices](https://github.com/MrMybal/CyDSP/tree/main/third_party/licenses) | Required engine DSP; adapted algorithms and optional SOFA components retain their notices |
 | [CyAudioCore](https://github.com/MrMybal/CyAudioCore) | [MIT](https://github.com/MrMybal/CyAudioCore/blob/main/LICENSE) and [component notices](https://github.com/MrMybal/CyAudioCore/tree/main/third_party/licenses) | Device/Files only; miniaudio uses MIT-0; CHOC codecs retain ISC, BSD-3-Clause and minimp3 public-domain terms |
+| [CyInsightLib](https://github.com/MrMybal/CyInsightLib) 0.1.0 | [MIT](third_party/licenses/CyInsightLib.txt) | Optional shared runtime for `CYPHONYR_TRACE=ON` |
 | [CyDoc 0.2.0](https://github.com/MrMybal/CyDoc) | [MIT](third_party/licenses/CyDoc.txt) | Offline documentation reader and generation; separate from engine runtime |
 | [marked](https://github.com/markedjs/marked), [PrismJS](https://github.com/PrismJS/prism), [esbuild](https://github.com/evanw/esbuild) | [MIT notices](third_party/DocumentationNotices.md) | Documentation generation only |
 

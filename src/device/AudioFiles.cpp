@@ -1,5 +1,6 @@
 // Copyright (c) 2026 MrMybal CyberAlien. SPDX-License-Identifier: MIT
 #include "cyphonyr/device/AudioFiles.h"
+#include "core/Trace.h"
 #include <cyaudio/io/AudioFile.h>
 #include <algorithm>
 #include <new>
@@ -65,6 +66,7 @@ Status AudioFileStreamSource::read(std::uint64_t first, float* const* out, std::
 
 Status importSoundFile(const std::filesystem::path& path, SoundId id, BankSound& out, SampleFormat format,
                        SoundStorage storage, bool loop) {
+    CYPHONYR_TRACE_SCOPE("Files.import");
     std::unique_ptr<AudioFileStreamSource> src;
     if (auto s = AudioFileStreamSource::open(path, src); s != Status::ok)
         return s;
@@ -102,6 +104,7 @@ Status loadSoundFile(AudioEngine& engine, SoundId id, const std::filesystem::pat
 }
 
 Status registerStreamFile(AudioEngine& engine, SoundId id, const std::filesystem::path& path, bool loop) {
+    CYPHONYR_TRACE_SCOPE("Files.registerStream");
     std::unique_ptr<AudioFileStreamSource> probe;
     if (auto s = AudioFileStreamSource::open(path, probe); s != Status::ok)
         return s;

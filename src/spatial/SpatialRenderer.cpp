@@ -1,5 +1,6 @@
 // Copyright (c) 2026 MrMybal CyberAlien. SPDX-License-Identifier: MIT
 #include "spatial/SpatialRenderer.h"
+#include "core/Trace.h"
 #include "core/DspFrame.h"
 #include <algorithm>
 #include <chrono>
@@ -56,6 +57,7 @@ SpatialRenderer::~SpatialRenderer() {
 // Worker: NeuralHrtfModel::predict (const, thread-safe) + designNeuralHrtf, published back
 // through a lock-free queue. Never touches audio-thread state.
 void SpatialRenderer::neuralWorker() {
+    CYPHONYR_TRACE_THREAD("NeuralHRTF");
     NeuralRequest rq;
     NeuralResult result;
     while (neuralRunning_.load(std::memory_order_acquire)) {
@@ -63,6 +65,7 @@ void SpatialRenderer::neuralWorker() {
             std::this_thread::sleep_for(std::chrono::microseconds(250));
             continue;
         }
+        CYPHONYR_TRACE_SCOPE("NeuralHRTF.request");
         cydsp::NeuralHrtfParameters params;
         if (neuralModel_.predict(directionToDsp(rq.direction), params) != cydsp::Status::ok)
             continue;
@@ -266,6 +269,7 @@ void SpatialRenderer::beginBlock(std::size_t n) noexcept {
 }
 
 void SpatialRenderer::finishBlock(MixerGraph& mixer) noexcept {
+    CYPHONYR_TRACE_SCOPE("Audio.spatialDecode");
     const std::size_t n = frames_;
     for (auto& f : hoa_) {
         auto out = f->out.block(n);

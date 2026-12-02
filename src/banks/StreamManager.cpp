@@ -1,5 +1,6 @@
 // Copyright (c) 2026 MrMybal CyberAlien. SPDX-License-Identifier: MIT
 #include "cyphonyr/banks/StreamManager.h"
+#include "core/Trace.h"
 #include <cydsp/processors/Resampler.h>
 #include <cyskalyr/core/Scalar.h>
 #include <algorithm>
@@ -198,6 +199,7 @@ void StreamManager::close(std::uint32_t slot) noexcept {
 }
 
 void StreamManager::pump() noexcept {
+    CYPHONYR_TRACE_SCOPE("Streaming.pump");
     for (auto& s : slots_) {
         if (s->state.load(std::memory_order_acquire) == slotFree)
             continue;
@@ -207,6 +209,7 @@ void StreamManager::pump() noexcept {
 }
 
 void StreamManager::run() {
+    CYPHONYR_TRACE_THREAD("Streaming");
     while (running_.load()) {
         pump();
         std::unique_lock<std::mutex> lock(wakeMutex_);

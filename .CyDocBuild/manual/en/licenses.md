@@ -4,7 +4,7 @@ title: Licenses and dependencies
 description: Understand engine, device and documentation notices.
 section: Manual
 order: 11
-revision: 1
+revision: 2
 parent: overview
 ---
 
@@ -20,6 +20,7 @@ CyPhonyr uses the MIT license, copyright 2026 MrMybal CyberAlien. Retain the ful
 | CyAudioCore 0.2.x | MIT plus third-party notices | Devices and Files; development uses 0.2.0 |
 | miniaudio via CyAudioCore | MIT-0 selected alternative | Hardware backend |
 | CHOC codecs via CyAudioCore | ISC, BSD-3-Clause and minimp3 public-domain terms | Audio files |
+| CyInsightLib 0.1.0 | MIT | Optional shared tracing runtime; application-owned session |
 
 Preserve complete dependency notices/manifests, including adapted CyDSP algorithms and optional SOFA components when enabled. Plugin hosting is disabled in the game-engine profile. This table indexes components and does not replace their license texts.
 

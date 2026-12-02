@@ -2,6 +2,7 @@
 // Audio-thread side of the engine. Real-time contract: no allocation, no lock, no I/O,
 // no exception. Every container used here was sized by initialize().
 #include "engine/EngineImpl.h"
+#include "core/Trace.h"
 #include <cyskalyr/core/FastMath.h>
 #include <cyskalyr/random/Distributions.h>
 #include <algorithm>
@@ -455,6 +456,7 @@ void EngineImpl::renderPhysical(AudioVoice& v, std::uint32_t, std::size_t n) noe
 }
 
 void EngineImpl::renderVoices(std::size_t n) noexcept {
+    CYPHONYR_TRACE_SCOPE("Audio.voices");
     for (std::size_t k = 0; k < audioDense.size();) {
         const auto idx = audioDense[k];
         auto& v = audioVoices[idx];
@@ -525,11 +527,20 @@ void EngineImpl::publishTelemetry(cydsp::AudioBlock<float> master, std::size_t n
             break;
         }
     }
+    CYPHONYR_TRACE_VALUE(trace::physicalVoices, t.physicalVoices);
+    CYPHONYR_TRACE_VALUE(trace::virtualVoices, t.virtualVoices);
+    CYPHONYR_TRACE_VALUE(trace::blockTime, t.lastBlockNanoseconds);
+    CYPHONYR_TRACE_VALUE(trace::masterPeak, std::max(t.masterTruePeakDbtp[0], t.masterTruePeakDbtp[1]));
+    CYPHONYR_TRACE_VALUE(trace::masterRms, std::max(t.masterRmsDb[0], t.masterRmsDb[1]));
+    CYPHONYR_TRACE_VALUE(trace::limiterReduction, t.limiterReductionDb);
+    CYPHONYR_TRACE_VALUE(trace::promotions, t.promotions);
+    CYPHONYR_TRACE_VALUE(trace::demotions, t.demotions);
     (void)telemetryQueue.push(t);
     truePeak.reset();
 }
 
 Status EngineImpl::renderBlock(cydsp::AudioBlock<float> out, std::size_t offset, std::size_t n) noexcept {
+    CYPHONYR_TRACE_SCOPE("Audio.block");
     const auto t0 = std::chrono::steady_clock::now();
     Command c;
     while (toAudio.pop(c))

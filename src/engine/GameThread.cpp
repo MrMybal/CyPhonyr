@@ -2,6 +2,7 @@
 // Game-thread side of the engine: registries, voice lifetime, scoring/virtualization,
 // concurrency. Everything here may allocate; nothing here runs on the audio thread.
 #include "core/DspFrame.h"
+#include "core/Trace.h"
 #include "engine/EngineImpl.h"
 #include <cydsp/spatial/SpatialMath.h>
 #include <algorithm>
@@ -368,6 +369,7 @@ void EngineImpl::sendParams(GameVoice& v, std::uint32_t index, bool force) noexc
 }
 
 void EngineImpl::virtualize() noexcept {
+    CYPHONYR_TRACE_SCOPE("Voices.virtualize");
     const std::size_t n = denseVoices.size();
     const float threshold = dbToGain(config.virtualizer.inaudibleThresholdDb);
     for (std::size_t k = 0; k < n; ++k) {
@@ -501,6 +503,7 @@ void EngineImpl::processNotifications() {
 
 // ------------------------------------------------------------------ public game API
 void AudioEngine::update(double dt) {
+    CYPHONYR_TRACE_SCOPE("Game.update");
     if (!impl_)
         return;
     auto& e = *impl_;
@@ -515,8 +518,13 @@ void AudioEngine::update(double dt) {
     e.updateAcoustics();
     e.virtualize();
     Telemetry t;
-    while (e.telemetryQueue.pop(t))
+    while (e.telemetryQueue.pop(t)) {
         e.lastTelemetry = t;
+        CYPHONYR_TRACE_VALUE(trace::commandDrops, e.toAudio.dropped());
+        CYPHONYR_TRACE_VALUE(trace::notificationDrops, e.toGame.dropped());
+        CYPHONYR_TRACE_VALUE(trace::streamUnderruns, e.streams.stats().underrunEvents);
+        CYPHONYR_TRACE_VALUE(trace::streams, e.streams.stats().activeStreams);
+    }
 }
 
 Status AudioEngine::registerSound(const SoundDesc& desc, cydsp::AudioBlock<const float> pcm) {

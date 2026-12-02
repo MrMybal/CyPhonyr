@@ -1,6 +1,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien. SPDX-License-Identifier: MIT
 // Game thread: streamed sounds and SoundBank loading/unloading.
 #include "engine/EngineImpl.h"
+#include "core/Trace.h"
 #include <algorithm>
 #include <new>
 namespace cyphonyr {
@@ -66,6 +67,7 @@ Status EngineImpl::rebuildCatalog() {
 }
 
 Status AudioEngine::loadBank(const SoundBankData& bank) {
+    CYPHONYR_TRACE_SCOPE("Banks.load");
     if (!impl_)
         return Status::not_initialized;
     auto& e = *impl_;
@@ -150,6 +152,7 @@ Status AudioEngine::loadBank(const SoundBankData& bank) {
 }
 
 Status AudioEngine::unloadBank(BankId id) {
+    CYPHONYR_TRACE_SCOPE("Banks.unload");
     if (!impl_)
         return Status::not_initialized;
     auto& e = *impl_;

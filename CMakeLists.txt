@@ -12,6 +12,8 @@ option(CYPHONYR_BUILD_TESTS "Build the offline deterministic regression executab
 option(CYPHONYR_BUILD_MEASUREMENTS "Build the explicit CPU measurement executable" OFF)
 option(CYPHONYR_BUILD_EXAMPLES "Build the examples" OFF)
 option(CYPHONYR_SANITIZE_ADDRESS "Instrument validation builds with AddressSanitizer (+ UBSan except with cl)" OFF)
+option(CYPHONYR_TRACE "Instrument CyPhonyr with the application's shared CyInsightLib runtime" OFF)
+include(cmake/Tracing.cmake)
 # Future optional bridges: kept OFF until CyKive / CyFold / Cyphys are finalised.
 option(CYPHONYR_ENABLE_CYKIVE "Build CyPhonyr::CyKive (SoundBank serialisation through CyKive)" OFF)
 option(CYPHONYR_ENABLE_CYFOLD "Build CyPhonyr::CyFold (payload compression through CyFold)" OFF)
@@ -118,6 +120,7 @@ target_include_directories(CyPhonyrCore
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(CyPhonyrCore PUBLIC CySkalyr::CySkalyr CyDSP::CyDSP PRIVATE Threads::Threads)
 cyphonyr_warnings(CyPhonyrCore)
+cyphonyr_trace_target(CyPhonyrCore)
 
 # ---------------------------------------------------------------------------
 # CyPhonyr::Device (hardware output + audio files, never plugins/MIDI)
@@ -131,6 +134,7 @@ if(CYPHONYR_BUILD_DEVICE)
     target_link_libraries(CyPhonyrDevice PUBLIC CyPhonyr::Core CyAudioCore::Devices CyAudioCore::Files)
     target_compile_definitions(CyPhonyrDevice PUBLIC CYPHONYR_HAS_DEVICE=1)
     cyphonyr_warnings(CyPhonyrDevice)
+    cyphonyr_trace_target(CyPhonyrDevice)
     list(APPEND CYPHONYR_EXPORTED_TARGETS CyPhonyrDevice)
 endif()
 
@@ -183,6 +187,7 @@ if(CYPHONYR_BUILD_MEASUREMENTS AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/Meas
     target_link_libraries(cyphonyr_measurements PRIVATE CyPhonyr::Core)
     target_include_directories(cyphonyr_measurements PRIVATE tests)
     cyphonyr_warnings(cyphonyr_measurements)
+    cyphonyr_trace_runtime(cyphonyr_measurements)
     if(CYPHONYR_NEURAL_MODEL AND EXISTS "${CYPHONYR_NEURAL_MODEL}")
         target_compile_definitions(cyphonyr_measurements PRIVATE CYPHONYR_TEST_NEURAL_MODEL="${CYPHONYR_NEURAL_MODEL}")
     endif()

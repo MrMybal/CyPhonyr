@@ -1,6 +1,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien. SPDX-License-Identifier: MIT
 // Game thread: events, cue graph instances, parameters and interactive-music control.
 #include "engine/EngineImpl.h"
+#include "core/Trace.h"
 #include <algorithm>
 #include <new>
 namespace cyphonyr {
@@ -101,6 +102,7 @@ Status EngineImpl::playCueInto(GameInstance& inst, std::uint32_t instanceIndex, 
 }
 
 void EngineImpl::updateInstances() noexcept {
+    CYPHONYR_TRACE_SCOPE("Events.modulate");
     for (std::size_t k = 0; k < denseInstances.size();) {
         const auto index = denseInstances[k];
         auto& inst = instances[index];
@@ -221,6 +223,7 @@ std::shared_ptr<const EventCatalog> AudioEngine::catalog() const noexcept {
 }
 
 PlayingInstance AudioEngine::postEvent(EventId id, EmitterHandle emitter, Status* status) noexcept {
+    CYPHONYR_TRACE_SCOPE("Events.postEvent");
     Status s = Status::ok;
     InstanceId inst{};
     if (!impl_) {
@@ -241,6 +244,7 @@ PlayingInstance AudioEngine::postEvent(EventId id, EmitterHandle emitter, Status
 }
 
 PlayingInstance AudioEngine::playCue(CueId id, EmitterHandle emitter, Status* status) noexcept {
+    CYPHONYR_TRACE_SCOPE("Events.playCue");
     Status s = Status::not_initialized;
     InstanceId inst{};
     if (impl_) {

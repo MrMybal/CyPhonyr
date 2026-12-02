@@ -32,6 +32,15 @@
       "repository": "https://github.com/evanw/esbuild",
       "noticePath": "Documentation/DocData/assets/notices/esbuild.txt",
       "scope": "Documentation generation only."
+    },
+    {
+      "name": "CyInsightLib",
+      "version": "0.1.0",
+      "revision": "fc67532b4e4d4a848820e537b594ccb003ef3895",
+      "license": "MIT",
+      "repository": "https://github.com/MrMybal/CyInsightLib",
+      "noticePath": "Documentation/DocData/assets/notices/CyInsightLib.txt",
+      "scope": "Optional shared tracing runtime, enabled only by CYPHONYR_TRACE; application-owned session."
     }
   ]
 }

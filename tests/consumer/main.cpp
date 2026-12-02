@@ -1,7 +1,10 @@
 // Copyright (c) 2026 MrMybal CyberAlien. SPDX-License-Identifier: MIT
-#include <cyphonyr/CyPhonyr.h>
 #include <cstdio>
-int main() {
+#include <cyphonyr/CyPhonyr.h>
+#if CYPHONYR_CONSUMER_TRACE
+#include <CyInsightLib/CyInsight.hpp>
+#endif
+static int renderConsumer() {
     cyphonyr::AudioEngine engine;
     if (engine.initialize() != cyphonyr::Status::ok)
         return 1;
@@ -17,11 +20,13 @@ int main() {
     a.cue = cyphonyr::CueId{"Tone"};
     ev.actions.push_back(a);
     bank.events.push_back(ev);
-    if (engine.loadBank(bank) != cyphonyr::Status::ok || !engine.postEvent(cyphonyr::EventId{"Play_Tone"}).isPlaying())
+    if (engine.loadBank(bank) != cyphonyr::Status::ok ||
+        !engine.postEvent(cyphonyr::EventId{"Play_Tone"}).isPlaying())
         return 2;
     // CySkalyr types are CyPhonyr's own (Cyngine frame, cm): no conversion at the boundary.
     const auto emitter = engine.createEmitter({.position = cyskalyr::DVec3{300, -100, 0}});
-    if (!emitter.valid() || engine.setEmitterPosition(emitter, {400, -100, 0}) != cyphonyr::Status::ok)
+    if (!emitter.valid() ||
+        engine.setEmitterPosition(emitter, {400, -100, 0}) != cyphonyr::Status::ok)
         return 6;
     cydsp::AudioBuffer<float> out;
     if (out.resize(2, 48000) != cydsp::Status::ok)
@@ -34,4 +39,28 @@ int main() {
         peak = v > peak ? v : peak;
     std::printf("CyPhonyr %s consumer OK, peak %.3f\n", cyphonyr::versionString, peak);
     return peak > .1f ? 0 : 5;
+}
+
+int main() {
+#if CYPHONYR_CONSUMER_TRACE
+    cyi::Session session;
+    cyi::Config config;
+    config.background_thread = false;
+    config.events_per_thread = 4096;
+    std::string error;
+    if (!session.Start(config, error))
+        return 7;
+#endif
+    const int result = renderConsumer();
+#if CYPHONYR_CONSUMER_TRACE
+    session.Stop(); // renderConsumer has destroyed the engine and joined its workers.
+    const auto live = session.Read();
+    bool received = false;
+    for (const auto& scope : live.latest_scopes)
+        received |= scope.name == "CyPhonyr.Audio.block";
+    if (!received || !live.error.empty() || live.dropped != 0)
+        return 8;
+    std::puts("Installed CyPhonyr shares the application trace session.");
+#endif
+    return result;
 }

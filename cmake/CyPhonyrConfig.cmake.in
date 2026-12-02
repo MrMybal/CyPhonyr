@@ -1,5 +1,9 @@
 @PACKAGE_INIT@
 include(CMakeFindDependencyMacro)
+set(CyPhonyr_HAS_TRACE @CYPHONYR_TRACE@)
+if(CyPhonyr_HAS_TRACE AND NOT TARGET CyInsightLib::CyInsightLib)
+    find_dependency(CyInsightLib 0.1.0 CONFIG)
+endif()
 # CyPhonyr is standalone: it only requires CySkalyr (which brings CySokl), CyDSP and (for the
 # Device target) CyAudioCore Devices/Files built with CYAUDIOCORE_BUILD_PLUGINS=OFF.
 if(NOT TARGET CySkalyr::CySkalyr)
@@ -23,6 +27,12 @@ if(@CYPHONYR_PACKAGE_CYPHYS@)
     find_dependency(Cyphys CONFIG)
 endif()
 include("${CMAKE_CURRENT_LIST_DIR}/CyPhonyrTargets.cmake")
+if(CyPhonyr_HAS_TRACE)
+    # Core and Device are static archives; keep the common runtime on their final
+    # link without propagating instrumentation definitions into consumer headers.
+    set_property(TARGET CyPhonyr::Core APPEND PROPERTY INTERFACE_LINK_LIBRARIES
+        "$<LINK_ONLY:CyInsightLib::CyInsightLib>")
+endif()
 foreach(component IN LISTS CyPhonyr_FIND_COMPONENTS)
     if(TARGET CyPhonyr::${component})
         set(CyPhonyr_${component}_FOUND TRUE)
