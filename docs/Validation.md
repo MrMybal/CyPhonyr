@@ -39,11 +39,35 @@ checkouts (`git archive HEAD`, never the working tree) into
 | `BanksAndStreamingRegression` | 4 | `.cybank` format 2 lossless round trip (byte-identical re-encode), CRC/truncation/magic detection, format 1 and future formats refused with `version_mismatch` and explained by `checkHeader()`, atomic file save/load, `IPayloadCompressor` mock (RLE), `ISoundBankCodec` mock, engine load/unload of a bank, `IAcousticGeometryProvider` mock, synchronous streaming bit-exact over 10 s, threaded streaming with a slow source and zero underrun, underrun reporting, seamless loops, virtual stream voice clock, resampled streams (44.1 kHz source, +12 semitones, Doppler within ±0.5 %), bank unload releasing segments/snapshots/stems and stopping its instances |
 | `DeviceFilesRegression` | 4 | WAV written with `CyAudioCore::Files`, imported into a bank, loaded in RAM and streamed from disk sample-exact |
 | `RealtimeAllocationRegression` | 1 → 5 | global `operator new/delete` hook: 0 allocation in 4 scenarios, including **10 000 full blocks** (64 spatial voices HRTF/NeuralHRTF + HOA7, acoustics, physics, snapshots, ducking, music) |
-| `CySkalyrLink` | 0.2 | the CySkalyr and CySokl headers match the libraries linked into the process (one copy of each, static or shared); CySkalyr ≥ 0.7 |
+| `CySkalyrLink` | 0.2 | the CySkalyr and CySokl headers match the libraries linked into the process (one copy of each, static or shared); CySkalyr ≥ 0.11 |
 | `FrameBoundaryRegression` | 0.2 | Cyngine frame at the API (+Y right, positive yaw turns right, loudspeakers at −Y on the left), conversion to CyDSP's frame at the one boundary, distance attenuation and Doppler in cm with exact values, listener round trip through the engine |
 
 A compile-only target (`cyphonyr_bridge_skeleton_checks`) keeps the CyKive / CyFold /
 Cyphys bridge skeletons compiling without their libraries.
+
+## Results — 0.2.2, 2026-12-04
+
+Dependencies: CySokl `b9a4545` (0.3.1) and CySkalyr `24ba251` (0.11.1), rebuilt from their
+last commit into every `build/deps/` prefix used below; CyDSP `9eb42b9` (0.4.7) and
+CyAudioCore `4324ee3` (0.2.1) from their checkouts; CyInsightLib `bc84472` (0.1.1) fetched
+from GitHub for the trace variant. Every variant: **0 CyPhonyr warning**, all suites pass
+(11 entries: the 10 suites plus `TraceDisabled`; 12 with `TraceIntegrationRegression` in the
+trace build), consumer built and run.
+
+| Platform | Toolchain | Variants |
+| --- | --- | --- |
+| Windows 10 x64 | MSVC 19.40 (VS 2022) | Release, Release shared, Debug, Debug shared (consumer built and run); Debug + ASan; Release + `--trace` (CyDSP and CyAudioCore instrumented, the installed consumer shares the session) |
+| Windows 10 x64 | clang-cl 19.1.5 (VS 2022 LLVM), Ninja | Release (consumer built and run); RelWithDebInfo + ASan + UBSan |
+| Linux x64, Ubuntu 24.04 (WSL2) | GCC 13.3, Ninja | Release, Release shared (consumer built and run); Debug + ASan + UBSan |
+| Linux x64, Ubuntu 24.04 (WSL2) | Clang 18.1.3, Ninja | Release (consumer built and run); Debug + ASan + UBSan |
+| Android arm64-v8a, API 24 | NDK 27.2 (Clang 18.0.3), Ninja | Release: library, 9 test programs and consumer cross-compiled and linked, **not run** |
+
+CyKive bridge: CyKive 0.4.1 (`a972acb`) built on the same CySkalyr and CySokl prefixes,
+CyPhonyr configured with `CYPHONYR_ENABLE_CYKIVE=ON` (MSVC Release): builds, links, all
+suites pass. Not part of `validate.py`.
+
+Not replayed for 0.2.2: the scene digests and the CPU measurements. No CyPhonyr source
+changed; the 0.2.1 figures below remain the reference.
 
 ## Results — 0.2.1, 2026-12-01
 

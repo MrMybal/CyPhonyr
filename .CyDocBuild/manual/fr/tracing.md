@@ -21,11 +21,18 @@ Linux utilise `build/linux-x64-local-trace/TraceCapture`. L'exemple produit 128 
 et écrit le fichier `.cytrace` indiqué. `python scripts/build.py --trace` compile
 sans exécuter les suites de validation. Les traces utilisent un dossier séparé.
 
-CyPhonyr réutilise la cible CyInsightLib de l'application ou un paquet 0.1.0 installé ;
-sinon CMake récupère la révision d'intégration
-`fc67532b4e4d4a848820e537b594ccb003ef3895` dans son dépôt GitHub privé. Utiliser les
-identifiants Git habituels. Un dépôt local hors ligne peut être fourni par
-`FETCHCONTENT_SOURCE_DIR_CYINSIGHTLIB`.
+CyPhonyr réutilise la cible CyInsightLib de l'application ou un paquet 0.1.1 installé ;
+sinon CMake récupère la version 0.1.1 (tag `v0.1.1`, commit
+`bc844721f2c1be0d037cc506be4f7d0d921329a4`) dans son dépôt GitHub public. Un dépôt local hors
+ligne peut être fourni par `FETCHCONTENT_SOURCE_DIR_CYINSIGHTLIB`.
+
+Quand CyDSP et CyAudioCore sont compilés depuis leurs sources (presets locaux), ils sont
+aussi instrumentés et émettent dans la même session. CyAudioCore 0.2.1 enregistre
+`CyAudioCore.AudioFileReader.*` / `AudioFileWriter.*` quand CyPhonyr lit ou écrit des
+fichiers audio. CyDSP 0.4.7 instrumente `Gain`, `Biquad`, `RealFft` et `TimeStretch`, que
+le rendu de CyPhonyr n'appelle pas aujourd'hui : aucune portée `CyDSP.` n'apparaît encore.
+`CYPHONYR_TRACE_CYDSP=OFF` ou `CYPHONYR_TRACE_CYAUDIOCORE=OFF` en exclut un. Un paquet
+installé garde le mode avec lequel il a été compilé.
 
 ## Session appartenant à l'application {#session}
 

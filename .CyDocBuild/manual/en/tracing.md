@@ -21,11 +21,18 @@ Linux uses `build/linux-x64-local-trace/TraceCapture`. The example renders 128 b
 and writes the supplied `.cytrace` file. `python scripts/build.py --trace` builds
 without running the validation suites. Trace builds use a separate directory.
 
-CyPhonyr reuses the application's CyInsightLib target or an installed 0.1.0 package;
-otherwise CMake fetches the integration revision
-`fc67532b4e4d4a848820e537b594ccb003ef3895` from its private GitHub repository. Use
-your normal Git credentials. An offline checkout can be supplied through
-`FETCHCONTENT_SOURCE_DIR_CYINSIGHTLIB`.
+CyPhonyr reuses the application's CyInsightLib target or an installed 0.1.1 package;
+otherwise CMake fetches version 0.1.1 (tag `v0.1.1`, commit
+`bc844721f2c1be0d037cc506be4f7d0d921329a4`) from its public GitHub repository. An offline
+checkout can be supplied through `FETCHCONTENT_SOURCE_DIR_CYINSIGHTLIB`.
+
+When CyDSP and CyAudioCore are built from source (the local presets), they are
+instrumented too and emit into the same session. CyAudioCore 0.2.1 records
+`CyAudioCore.AudioFileReader.*` / `AudioFileWriter.*` when CyPhonyr reads or writes audio
+files. CyDSP 0.4.7 instruments `Gain`, `Biquad`, `RealFft` and `TimeStretch`, which
+CyPhonyr's render path does not call today, so no `CyDSP.` scope appears yet. Set
+`CYPHONYR_TRACE_CYDSP=OFF` or `CYPHONYR_TRACE_CYAUDIOCORE=OFF` to leave either out. An
+installed package keeps the mode it was built with.
 
 ## Application-owned session {#session}
 

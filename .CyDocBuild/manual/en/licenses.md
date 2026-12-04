@@ -16,11 +16,11 @@ CyPhonyr uses the MIT license, copyright 2026 MrMybal CyberAlien. Retain the ful
 
 | Component | License | Scope |
 | --- | --- | --- |
-| CyDSP 0.4.x | MIT plus third-party notices | Required DSP; development uses 0.4.6 |
-| CyAudioCore 0.2.x | MIT plus third-party notices | Devices and Files; development uses 0.2.0 |
+| CyDSP 0.4.x | MIT plus third-party notices | Required DSP; development uses 0.4.7 |
+| CyAudioCore 0.2.x | MIT plus third-party notices | Devices and Files; development uses 0.2.1 |
 | miniaudio via CyAudioCore | MIT-0 selected alternative | Hardware backend |
 | CHOC codecs via CyAudioCore | ISC, BSD-3-Clause and minimp3 public-domain terms | Audio files |
-| CyInsightLib 0.1.0 | MIT | Optional shared tracing runtime; application-owned session |
+| CyInsightLib 0.1.1 | MIT | Optional shared tracing runtime; application-owned session |
 
 Preserve complete dependency notices/manifests, including adapted CyDSP algorithms and optional SOFA components when enabled. Plugin hosting is disabled in the game-engine profile. This table indexes components and does not replace their license texts.
 

@@ -3,8 +3,8 @@
 // Keep in step with project(CyPhonyr VERSION ...) in CMakeLists.txt.
 #define CYPHONYR_VERSION_MAJOR 0
 #define CYPHONYR_VERSION_MINOR 2
-#define CYPHONYR_VERSION_PATCH 1
-#define CYPHONYR_VERSION_STRING "0.2.1"
+#define CYPHONYR_VERSION_PATCH 2
+#define CYPHONYR_VERSION_STRING "0.2.2"
 namespace cyphonyr {
 inline constexpr int versionMajor = CYPHONYR_VERSION_MAJOR;
 inline constexpr int versionMinor = CYPHONYR_VERSION_MINOR;

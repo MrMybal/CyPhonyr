@@ -6,7 +6,7 @@
 #include <cysokl/types/Version.h>
 
 CY_TEST(cyskalyrHeadersMatchLinkedLibrary) {
-    static_assert(cyskalyr::kCySkalyrVersion.major == 0 && cyskalyr::kCySkalyrVersion.minor >= 7);
+    static_assert(cyskalyr::kCySkalyrVersion.major == 0 && cyskalyr::kCySkalyrVersion.minor >= 11);
     CY_CHECK(cyskalyr::linkedVersion() == cyskalyr::kCySkalyrVersion);
 }
 

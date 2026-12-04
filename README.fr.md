@@ -9,7 +9,7 @@
     <td width="400" align="center" valign="middle"><strong>CyPhonyr</strong><br><sub>Audio de jeu C++20</sub></td>
     <td width="300" align="right" valign="top">
       <p><sub>Licence de la bibliothèque</sub><br><a href="LICENSE"><strong>MIT</strong></a></p>
-      <p><sub>Version</sub><br><a href="VERSION.fr.md"><strong>0.2.1</strong></a><br><strong>EN DÉVELOPPEMENT</strong></p>
+      <p><sub>Version</sub><br><a href="VERSION.fr.md"><strong>0.2.2</strong></a><br><strong>EN DÉVELOPPEMENT</strong></p>
       <p><sub>Distribution des sources<br>Windows x64 · Linux x64 · Android arm64</sub></p>
     </td>
   </tr>
@@ -19,7 +19,7 @@
 
 Moteur audio de jeu 3D autonome pour **Cyngine** et les autres applications C++20. Bibliothèques statiques destinées aux développeurs de jeux et de moteurs : événements de jeu, virtualisation des voix, mixage, musique interactive et audio spatial pour grands mondes.
 
-> **EN DÉVELOPPEMENT · 0.2.1**
+> **EN DÉVELOPPEMENT · 0.2.2**
 >
 > Intégration depuis les sources. Les ponts optionnels CyKive, CyFold et Cyphys restent des squelettes. Consulter les [notes de version et limites](VERSION.fr.md) et le [suivi des problèmes](https://github.com/MrMybal/CyPhonyr/issues). Depuis la 0.1 : lire le [guide de migration](docs/MigrationTo0.2.md) (nouveau repère, centimètres, types CySkalyr, `.cybank` format 2).
 
@@ -50,10 +50,10 @@ Installer d'abord les dépendances suivantes ou fournir leurs dossiers sources :
 
 | Dépendance | Périmètre |
 | --- | --- |
-| CySkalyr 0.7+ · validé 0.10.0 | Requis : repère, unités et types mathématiques de Cyngine (publics) |
-| CySokl 0.2+ (via CySkalyr) | Requis : nombres aléatoires reproductibles |
-| [CyDSP](https://github.com/MrMybal/CyDSP) 0.4.x · développement 0.4.6 | Traitements DSP requis |
-| [CyAudioCore](https://github.com/MrMybal/CyAudioCore) 0.2.x · développement 0.2.0 | Device et Files ; plugins et worker de plugins désactivés |
+| CySkalyr 0.11.1+ | Requis : repère, unités et types mathématiques de Cyngine (publics) |
+| CySokl 0.3.1+ (via CySkalyr) | Requis : nombres aléatoires reproductibles |
+| [CyDSP](https://github.com/MrMybal/CyDSP) 0.4.7+ | Traitements DSP requis |
+| [CyAudioCore](https://github.com/MrMybal/CyAudioCore) 0.2.1+ | Device et Files ; plugins et worker de plugins désactivés |
 
 Ouvrir [Documentation/Documentation.html](Documentation/Documentation.html#/fr/overview) depuis le dépôt téléchargé pour lire le manuel anglais/français. Conserver son dossier `DocData/` à côté ; la lecture n'exige ni serveur ni Node.js. La vue des fichiers GitHub n'exécute pas le lecteur HTML.
 
@@ -109,7 +109,7 @@ CyPhonyr utilise la [licence MIT](LICENSE), copyright © 2026 MrMybal CyberAlien
 | CySkalyr, CySokl | MIT | Mathématiques, repère, unités et nombres aléatoires requis |
 | [CyDSP](https://github.com/MrMybal/CyDSP) | [MIT](https://github.com/MrMybal/CyDSP/blob/main/LICENSE) et [notices tierces](https://github.com/MrMybal/CyDSP/tree/main/third_party/licenses) | DSP requis ; algorithmes adaptés et composants SOFA optionnels conservent leurs notices |
 | [CyAudioCore](https://github.com/MrMybal/CyAudioCore) | [MIT](https://github.com/MrMybal/CyAudioCore/blob/main/LICENSE) et [notices tierces](https://github.com/MrMybal/CyAudioCore/tree/main/third_party/licenses) | Device/Files uniquement ; miniaudio sous MIT-0 ; codecs CHOC sous ISC, BSD-3-Clause et conditions de domaine public minimp3 |
-| [CyInsightLib](https://github.com/MrMybal/CyInsightLib) 0.1.0 | [MIT](third_party/licenses/CyInsightLib.txt) | Runtime partagé optionnel avec `CYPHONYR_TRACE=ON` |
+| [CyInsightLib](https://github.com/MrMybal/CyInsightLib) 0.1.1 | [MIT](third_party/licenses/CyInsightLib.txt) | Runtime partagé optionnel avec `CYPHONYR_TRACE=ON` |
 | [CyDoc 0.2.0](https://github.com/MrMybal/CyDoc) | [MIT](third_party/licenses/CyDoc.txt) | Lecteur hors ligne et génération du manuel ; séparés du moteur |
 | [marked](https://github.com/markedjs/marked), [PrismJS](https://github.com/PrismJS/prism), [esbuild](https://github.com/evanw/esbuild) | [Notices MIT](third_party/DocumentationNotices.md) | Génération du manuel uniquement |
 

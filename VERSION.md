@@ -1,5 +1,24 @@
 # CyPhonyr versions
 
+## 0.2.2 — 2026-12-04
+
+Dependency update. No API, file format or behaviour change.
+
+* Requires CySkalyr 0.11.1+ (which brings CySokl 0.3.1+), CyDSP 0.4.7+ and, for Device,
+  CyAudioCore 0.2.1+ (`find_package`, the installed `CyPhonyrConfig.cmake` and
+  `scripts/deps.py`, which now compares the patch number too). Validated with CySokl
+  `b9a4545` (0.3.1), CySkalyr `24ba251` (0.11.1), CyDSP `9eb42b9` (0.4.7) and CyAudioCore
+  `4324ee3` (0.2.1).
+* Optional tracing pins CyInsightLib 0.1.1 (tag `v0.1.1`, commit `bc84472`, now a public
+  repository) and asks for 0.1.1 from an installed package. The fetch is declared with
+  `OVERRIDE_FIND_PACKAGE`, so dependencies built in the same tree find the same runtime.
+* With `CYPHONYR_TRACE=ON`, CyDSP and CyAudioCore built from source are instrumented too
+  (`CYPHONYR_TRACE_CYDSP`, `CYPHONYR_TRACE_CYAUDIOCORE`, both ON) and emit into the same
+  session. CyPhonyr's render path calls none of the four CyDSP classes 0.4.7 instruments, so
+  only CyAudioCore's file scopes show up next to CyPhonyr's today. Installed packages keep the mode they were built with.
+* The `CyPhonyr::CyKive` bridge skeleton (OFF by default) builds and passes the suites
+  against CyKive 0.4.1 built on the same CySkalyr and CySokl.
+
 ## 0.2.1 — 2026-12-01
 
 Validation against CySkalyr 0.10.0. No API, file format or behaviour change.

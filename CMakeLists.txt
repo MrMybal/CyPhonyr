@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(CyPhonyr VERSION 0.2.1 LANGUAGES CXX)
+project(CyPhonyr VERSION 0.2.2 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -13,6 +13,8 @@ option(CYPHONYR_BUILD_MEASUREMENTS "Build the explicit CPU measurement executabl
 option(CYPHONYR_BUILD_EXAMPLES "Build the examples" OFF)
 option(CYPHONYR_SANITIZE_ADDRESS "Instrument validation builds with AddressSanitizer (+ UBSan except with cl)" OFF)
 option(CYPHONYR_TRACE "Instrument CyPhonyr with the application's shared CyInsightLib runtime" OFF)
+option(CYPHONYR_TRACE_CYDSP "With CYPHONYR_TRACE, also instrument CyDSP when it is built from CYPHONYR_CYDSP_SOURCE_DIR" ON)
+option(CYPHONYR_TRACE_CYAUDIOCORE "With CYPHONYR_TRACE, also instrument CyAudioCore when it is built from CYPHONYR_CYAUDIOCORE_SOURCE_DIR" ON)
 include(cmake/Tracing.cmake)
 # Future optional bridges: kept OFF until CyKive / CyFold / Cyphys are finalised.
 option(CYPHONYR_ENABLE_CYKIVE "Build CyPhonyr::CyKive (SoundBank serialisation through CyKive)" OFF)
@@ -28,7 +30,7 @@ set(CYPHONYR_CYAUDIOCORE_SOURCE_DIR "" CACHE PATH "Optional CyAudioCore source c
 # CySkalyr is always an installed package (static or shared, never both in one process); it brings
 # CySokl itself. Point CMAKE_PREFIX_PATH at both prefixes (scripts/deps.py builds them from the
 # last commit of each library).
-find_package(CySkalyr 0.7 CONFIG REQUIRED)
+find_package(CySkalyr 0.11.1 CONFIG REQUIRED)
 
 if(CYPHONYR_SANITIZE_ADDRESS)
     # Every library of the process is instrumented alike (MSVC's STL annotations must match).
@@ -54,9 +56,15 @@ if(NOT TARGET CyDSP::CyDSP)
         set(CYDSP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
         set(CYDSP_BUILD_MEASUREMENTS OFF CACHE BOOL "" FORCE)
         set(CYDSP_COMPILE_CHECKS OFF CACHE BOOL "" FORCE)
+        # CyDSP >= 0.4.7 traces Gain, Biquad, RealFft and TimeStretch into the same session.
+        if(CYPHONYR_TRACE AND CYPHONYR_TRACE_CYDSP)
+            set(CYDSP_ENABLE_INSIGHT ON CACHE BOOL "" FORCE)
+        else()
+            set(CYDSP_ENABLE_INSIGHT OFF CACHE BOOL "" FORCE)
+        endif()
         add_subdirectory("${CYPHONYR_CYDSP_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/_deps/cydsp")
     else()
-        find_package(CyDSP 0.4 CONFIG REQUIRED)
+        find_package(CyDSP 0.4.7 CONFIG REQUIRED)
     endif()
 endif()
 
@@ -70,9 +78,15 @@ if(CYPHONYR_BUILD_DEVICE AND NOT TARGET CyAudioCore::Devices)
         set(CYAUDIOCORE_BUILD_FILES ON CACHE BOOL "" FORCE)
         set(CYAUDIOCORE_BUILD_TESTS OFF CACHE BOOL "" FORCE)
         set(CYAUDIOCORE_COMPILE_CHECKS OFF CACHE BOOL "" FORCE)
+        # CyAudioCore >= 0.2.1 traces its file reader/writer (and device adapter) into the same session.
+        if(CYPHONYR_TRACE AND CYPHONYR_TRACE_CYAUDIOCORE)
+            set(CYAUDIOCORE_ENABLE_INSIGHT ON CACHE BOOL "" FORCE)
+        else()
+            set(CYAUDIOCORE_ENABLE_INSIGHT OFF CACHE BOOL "" FORCE)
+        endif()
         add_subdirectory("${CYPHONYR_CYAUDIOCORE_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/_deps/cyaudiocore")
     else()
-        find_package(CyAudioCore 0.2 CONFIG REQUIRED COMPONENTS Devices Files)
+        find_package(CyAudioCore 0.2.1 CONFIG REQUIRED COMPONENTS Devices Files)
     endif()
 endif()
 find_package(Threads REQUIRED)

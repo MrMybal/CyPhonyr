@@ -9,7 +9,7 @@ sourceRevision: 3
 
 ## Choisir un point de départ {#start}
 
-CyPhonyr 0.2.1 est une bibliothèque statique C++20 pour les développeurs de jeux et de moteurs. Elle réunit événements, gestion des voix, mixage, musique interactive et acoustique 3D. Produire le son sur un périphérique ou dans un tampon préalloué sans carte son.
+CyPhonyr 0.2.2 est une bibliothèque statique C++20 pour les développeurs de jeux et de moteurs. Elle réunit événements, gestion des voix, mixage, musique interactive et acoustique 3D. Produire le son sur un périphérique ou dans un tampon préalloué sans carte son.
 
 1. [Compiler et installer](doc:installation#build) avec CySkalyr, CyDSP et CyAudioCore. Depuis la 0.1, lire d'abord [passer de la 0.1 à la 0.2](doc:installation#upgrade).
 2. [Produire un premier son](doc:quickstart#first-sound) sans fichier externe.

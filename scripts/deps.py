@@ -30,7 +30,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build import ROOT, find_cmake, msvc_environment  # noqa: E402
 
-REQUIRED = {"CySokl": (0, 2), "CySkalyr": (0, 7)}
+REQUIRED = {"CySokl": (0, 3, 1), "CySkalyr": (0, 11, 1)}
 WINDOWS = platform.system() == "Windows"
 ANDROID_ABI, ANDROID_API = "arm64-v8a", "android-24"
 
@@ -45,7 +45,7 @@ def package_version(prefix: Path, name: str):
 
 def usable(prefix: Path, name: str) -> bool:
     version = package_version(prefix, name) if prefix.exists() else None
-    return version is not None and version[0] == REQUIRED[name][0] and version[:2] >= REQUIRED[name]
+    return version is not None and version[0] == REQUIRED[name][0] and version[:3] >= REQUIRED[name]
 
 
 def source_dir(name: str) -> Path:
@@ -168,7 +168,7 @@ def prefixes(config: str = "Release", shared: bool = False, asan: bool = False, 
         found = [Path(p).resolve() for p in explicit]
         for prefix, name in zip(found, ("CySkalyr", "CySokl")):
             if not usable(prefix, name):
-                sys.exit(f"error: no {name} {REQUIRED[name][0]}.{REQUIRED[name][1]} package in {prefix}")
+                sys.exit(f"error: no {name} {'.'.join(map(str, REQUIRED[name]))} package in {prefix}")
         return found
     toolchain = toolchain or default_toolchain()
     host = "android" if toolchain == "android" else ("windows" if WINDOWS else "linux")

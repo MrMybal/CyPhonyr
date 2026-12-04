@@ -1,14 +1,16 @@
 # Instrument only CyPhonyr translation units. Reuse an application-owned runtime,
 # otherwise prefer a package, then the revision documented by CyInsightLib.
 if(CYPHONYR_TRACE AND NOT TARGET CyInsightLib::CyInsightLib)
-    find_package(CyInsightLib 0.1.0 CONFIG QUIET)
+    find_package(CyInsightLib 0.1.1 CONFIG QUIET)
     if(NOT TARGET CyInsightLib::CyInsightLib)
         include(FetchContent)
         FetchContent_Declare(CyInsightLib
             GIT_REPOSITORY https://github.com/MrMybal/CyInsightLib.git
-            GIT_TAG fc67532b4e4d4a848820e537b594ccb003ef3895
+            GIT_TAG bc844721f2c1be0d037cc506be4f7d0d921329a4 # v0.1.1
             UPDATE_DISCONNECTED TRUE
-            GIT_SUBMODULES "")
+            GIT_SUBMODULES ""
+            # CyDSP / CyAudioCore built from source look CyInsightLib up with find_package: give them this copy.
+            OVERRIDE_FIND_PACKAGE)
         function(cyphonyr_provide_insight)
             set(BUILD_SHARED_LIBS ON)
             set(CYINSIGHTLIB_ENABLED ON)

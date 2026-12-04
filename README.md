@@ -9,7 +9,7 @@
     <td width="400" align="center" valign="middle"><strong>CyPhonyr</strong><br><sub>C++20 game audio</sub></td>
     <td width="300" align="right" valign="top">
       <p><sub>Library license</sub><br><a href="LICENSE"><strong>MIT</strong></a></p>
-      <p><sub>Version</sub><br><a href="VERSION.md"><strong>0.2.1</strong></a><br><strong>IN DEVELOPMENT</strong></p>
+      <p><sub>Version</sub><br><a href="VERSION.md"><strong>0.2.2</strong></a><br><strong>IN DEVELOPMENT</strong></p>
       <p><sub>Source distribution<br>Windows x64 · Linux x64 · Android arm64</sub></p>
     </td>
   </tr>
@@ -19,7 +19,7 @@
 
 A standalone 3D game audio engine for **Cyngine** and other C++20 applications. Static libraries for game and engine developers: gameplay events, voice virtualization, mixing, interactive music and large-world spatial audio.
 
-> **IN DEVELOPMENT · 0.2.1**
+> **IN DEVELOPMENT · 0.2.2**
 >
 > Integrate from source. The optional CyKive, CyFold and Cyphys bridges remain skeletons. See the [version notes and limitations](VERSION.md) and [issue tracker](https://github.com/MrMybal/CyPhonyr/issues). Coming from 0.1: read the [migration guide](docs/MigrationTo0.2.md) (new frame, centimetres, CySkalyr types, `.cybank` format 2).
 
@@ -50,10 +50,10 @@ Install these dependencies first, or supply their source directories:
 
 | Dependency | Scope |
 | --- | --- |
-| CySkalyr 0.7+ · validated 0.10.0 | Required: Cyngine frame, units and math types (public) |
-| CySokl 0.2+ (through CySkalyr) | Required: reproducible random numbers |
-| [CyDSP](https://github.com/MrMybal/CyDSP) 0.4.x · development 0.4.6 | Required DSP kernels |
-| [CyAudioCore](https://github.com/MrMybal/CyAudioCore) 0.2.x · development 0.2.0 | Device and Files; plugins and plugin worker OFF |
+| CySkalyr 0.11.1+ | Required: Cyngine frame, units and math types (public) |
+| CySokl 0.3.1+ (through CySkalyr) | Required: reproducible random numbers |
+| [CyDSP](https://github.com/MrMybal/CyDSP) 0.4.7+ | Required DSP kernels |
+| [CyAudioCore](https://github.com/MrMybal/CyAudioCore) 0.2.1+ | Device and Files; plugins and plugin worker OFF |
 
 Open [Documentation/Documentation.html](Documentation/Documentation.html#/en/overview) from the downloaded checkout for the full English/French manual. Keep its `DocData/` directory alongside it; reading needs no server or Node.js. GitHub's file view does not execute the HTML reader.
 
@@ -109,7 +109,7 @@ CyPhonyr uses the [MIT license](LICENSE), copyright © 2026 MrMybal CyberAlien. 
 | CySkalyr, CySokl | MIT | Required math, frame, units and random numbers |
 | [CyDSP](https://github.com/MrMybal/CyDSP) | [MIT](https://github.com/MrMybal/CyDSP/blob/main/LICENSE) and [component notices](https://github.com/MrMybal/CyDSP/tree/main/third_party/licenses) | Required engine DSP; adapted algorithms and optional SOFA components retain their notices |
 | [CyAudioCore](https://github.com/MrMybal/CyAudioCore) | [MIT](https://github.com/MrMybal/CyAudioCore/blob/main/LICENSE) and [component notices](https://github.com/MrMybal/CyAudioCore/tree/main/third_party/licenses) | Device/Files only; miniaudio uses MIT-0; CHOC codecs retain ISC, BSD-3-Clause and minimp3 public-domain terms |
-| [CyInsightLib](https://github.com/MrMybal/CyInsightLib) 0.1.0 | [MIT](third_party/licenses/CyInsightLib.txt) | Optional shared runtime for `CYPHONYR_TRACE=ON` |
+| [CyInsightLib](https://github.com/MrMybal/CyInsightLib) 0.1.1 | [MIT](third_party/licenses/CyInsightLib.txt) | Optional shared runtime for `CYPHONYR_TRACE=ON` |
 | [CyDoc 0.2.0](https://github.com/MrMybal/CyDoc) | [MIT](third_party/licenses/CyDoc.txt) | Offline documentation reader and generation; separate from engine runtime |
 | [marked](https://github.com/markedjs/marked), [PrismJS](https://github.com/PrismJS/prism), [esbuild](https://github.com/evanw/esbuild) | [MIT notices](third_party/DocumentationNotices.md) | Documentation generation only |
 

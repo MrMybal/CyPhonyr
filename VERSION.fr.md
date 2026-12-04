@@ -1,5 +1,14 @@
 # Versions de CyPhonyr
 
+## 0.2.2 — 2026-12-04
+
+Mise à jour des dépendances. Aucun changement d'API, de format de fichier ni de comportement.
+
+* Requiert CySkalyr 0.11.1+ (qui apporte CySokl 0.3.1+), CyDSP 0.4.7+ et, pour Device, CyAudioCore 0.2.1+ (`find_package`, le `CyPhonyrConfig.cmake` installé et `scripts/deps.py`, qui compare désormais aussi le numéro de correctif). Validé avec CySokl `b9a4545` (0.3.1), CySkalyr `24ba251` (0.11.1), CyDSP `9eb42b9` (0.4.7) et CyAudioCore `4324ee3` (0.2.1).
+* La trace optionnelle épingle CyInsightLib 0.1.1 (tag `v0.1.1`, commit `bc84472`, dépôt désormais public) et demande 0.1.1 à un paquet installé. La récupération est déclarée avec `OVERRIDE_FIND_PACKAGE` : les dépendances compilées dans le même arbre trouvent le même runtime.
+* Avec `CYPHONYR_TRACE=ON`, CyDSP et CyAudioCore compilés depuis leurs sources sont aussi instrumentés (`CYPHONYR_TRACE_CYDSP`, `CYPHONYR_TRACE_CYAUDIOCORE`, activés par défaut) et émettent dans la même session. Le rendu de CyPhonyr n'appelle aucune des quatre classes CyDSP instrumentées par la 0.4.7 : seules les portées fichiers de CyAudioCore apparaissent aujourd'hui à côté de celles de CyPhonyr. Les paquets installés gardent le mode avec lequel ils ont été compilés.
+* Le squelette du pont `CyPhonyr::CyKive` (désactivé par défaut) se compile et passe les suites avec CyKive 0.4.1 construit sur les mêmes CySkalyr et CySokl.
+
 ## 0.2.1 — 2026-12-01
 
 Validation avec CySkalyr 0.10.0. Aucun changement d'API, de format de fichier ni de comportement.
