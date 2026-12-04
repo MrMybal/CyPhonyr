@@ -9,7 +9,7 @@
     <td width="400" align="center" valign="middle"><strong>CyPhonyr</strong><br><sub>Audio de jeu C++20</sub></td>
     <td width="300" align="right" valign="top">
       <p><sub>Licence de la bibliothèque</sub><br><a href="LICENSE"><strong>MIT</strong></a></p>
-      <p><sub>Version</sub><br><a href="VERSION.fr.md"><strong>0.2.2</strong></a><br><strong>EN DÉVELOPPEMENT</strong></p>
+      <p><sub>Version</sub><br><a href="VERSION.fr.md"><strong>0.2.3</strong></a><br><strong>EN DÉVELOPPEMENT</strong></p>
       <p><sub>Distribution des sources<br>Windows x64 · Linux x64 · Android arm64</sub></p>
     </td>
   </tr>
@@ -19,7 +19,7 @@
 
 Moteur audio de jeu 3D autonome pour **Cyngine** et les autres applications C++20. Bibliothèques statiques destinées aux développeurs de jeux et de moteurs : événements de jeu, virtualisation des voix, mixage, musique interactive et audio spatial pour grands mondes.
 
-> **EN DÉVELOPPEMENT · 0.2.2**
+> **EN DÉVELOPPEMENT · 0.2.3**
 >
 > Intégration depuis les sources. Les ponts optionnels CyKive, CyFold et Cyphys restent des squelettes. Consulter les [notes de version et limites](VERSION.fr.md) et le [suivi des problèmes](https://github.com/MrMybal/CyPhonyr/issues). Depuis la 0.1 : lire le [guide de migration](docs/MigrationTo0.2.md) (nouveau repère, centimètres, types CySkalyr, `.cybank` format 2).
 
@@ -50,7 +50,7 @@ Installer d'abord les dépendances suivantes ou fournir leurs dossiers sources :
 
 | Dépendance | Périmètre |
 | --- | --- |
-| CySkalyr 0.11.1+ | Requis : repère, unités et types mathématiques de Cyngine (publics) |
+| CySkalyr 0.12.0+ | Requis : repère, unités et types mathématiques de Cyngine (publics) |
 | CySokl 0.3.1+ (via CySkalyr) | Requis : nombres aléatoires reproductibles |
 | [CyDSP](https://github.com/MrMybal/CyDSP) 0.4.7+ | Traitements DSP requis |
 | [CyAudioCore](https://github.com/MrMybal/CyAudioCore) 0.2.1+ | Device et Files ; plugins et worker de plugins désactivés |

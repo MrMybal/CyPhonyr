@@ -1,5 +1,13 @@
 # Versions de CyPhonyr
 
+## 0.2.3 — 2026-12-04
+
+Mise à jour des dépendances. Aucun changement d'API, de format de fichier ni de comportement.
+
+* Requiert CySkalyr 0.12.0+ (`find_package`, le `CyPhonyrConfig.cmake` installé, `scripts/deps.py` et la suite `CySkalyrLink`). CySokl reste en 0.3.1, CyDSP en 0.4.7 et CyAudioCore en 0.2.1. Validé avec CySkalyr `a1414a4` (0.12.0), CySokl `a2a6c2d` (0.3.1), CyDSP `9eb42b9` et CyAudioCore `4324ee3` ; tous les préfixes `build/deps/` ont été reconstruits à partir de ces commits.
+* CySkalyr 0.12.0 ne change aucun résultat de la 0.11 et CyPhonyr produit les mêmes bits : les empreintes des 19 scènes hors ligne sont celles de la 0.2.1 sous MSVC, GCC et Clang. CyPhonyr n'utilise pas encore les nouveaux types `Vec3A` / `Vec3Wide`.
+* Le squelette du pont `CyPhonyr::CyKive` (désactivé par défaut) se compile et passe les suites avec CyKive 0.5.0 construit sur les mêmes CySkalyr et CySokl.
+
 ## 0.2.2 — 2026-12-04
 
 Mise à jour des dépendances. Aucun changement d'API, de format de fichier ni de comportement.

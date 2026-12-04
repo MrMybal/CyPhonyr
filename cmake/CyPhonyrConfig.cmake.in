@@ -7,7 +7,7 @@ endif()
 # CyPhonyr is standalone: it only requires CySkalyr (which brings CySokl), CyDSP and (for the
 # Device target) CyAudioCore Devices/Files built with CYAUDIOCORE_BUILD_PLUGINS=OFF.
 if(NOT TARGET CySkalyr::CySkalyr)
-    find_dependency(CySkalyr 0.11.1 CONFIG)
+    find_dependency(CySkalyr 0.12.0 CONFIG)
 endif()
 if(NOT TARGET CyDSP::CyDSP)
     find_dependency(CyDSP 0.4.7 CONFIG)

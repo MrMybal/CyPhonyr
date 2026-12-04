@@ -1,4 +1,4 @@
-# CyPhonyr 0.2.2 — consumer hand-off (Cyngine · CyOrbe · CyGameSDK)
+# CyPhonyr 0.2.3 — consumer hand-off (Cyngine · CyOrbe · CyGameSDK)
 
 This is the integration contract. Everything listed here is implemented and covered by the
 regression suites ([Validation.md](Validation.md)). Coming from 0.1: [MigrationTo0.2.md](MigrationTo0.2.md).
@@ -6,7 +6,7 @@ regression suites ([Validation.md](Validation.md)). Coming from 0.1: [MigrationT
 ## 1. Package
 
 ```cmake
-find_package(CyPhonyr 0.2 CONFIG REQUIRED)      # pulls CySkalyr 0.11.1+ (and CySokl 0.3.1+), CyDSP 0.4.7+, CyAudioCore 0.2.1+ (Devices, Files)
+find_package(CyPhonyr 0.2 CONFIG REQUIRED)      # pulls CySkalyr 0.12.0+ (and CySokl 0.3.1+), CyDSP 0.4.7+, CyAudioCore 0.2.1+ (Devices, Files)
 target_link_libraries(engine PRIVATE CyPhonyr::CyPhonyr)   # Core + Device
 target_link_libraries(server PRIVATE CyPhonyr::Core)       # headless (dedicated server, tools, CI)
 ```
@@ -117,7 +117,7 @@ by 9 dB; RTPC ramps 20 ms; promotion/demotion fades 10 ms; attenuation 100 → 2
 order 3 beyond 6 000 cm (SFX/Ambience buses); NeuralHRTF below 4 000 cm when a model is given
 (designs on a worker thread); 64 rays per update, up to 50 000 cm; speed of sound 34 300 cm/s.
 
-## 10. Known limitations (0.2.2)
+## 10. Known limitations (0.2.3)
 
 * With `neuralDesignThread` (default) NeuralHRTF designs land asynchronously: offline renders
   using NeuralHRTF are not bit-reproducible (set it to false for reproducible captures).

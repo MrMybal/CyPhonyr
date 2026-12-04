@@ -30,7 +30,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build import ROOT, find_cmake, msvc_environment  # noqa: E402
 
-REQUIRED = {"CySokl": (0, 3, 1), "CySkalyr": (0, 11, 1)}
+REQUIRED = {"CySokl": (0, 3, 1), "CySkalyr": (0, 12, 0)}
 WINDOWS = platform.system() == "Windows"
 ANDROID_ABI, ANDROID_API = "arm64-v8a", "android-24"
 

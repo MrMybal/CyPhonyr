@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(CyPhonyr VERSION 0.2.2 LANGUAGES CXX)
+project(CyPhonyr VERSION 0.2.3 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -30,7 +30,7 @@ set(CYPHONYR_CYAUDIOCORE_SOURCE_DIR "" CACHE PATH "Optional CyAudioCore source c
 # CySkalyr is always an installed package (static or shared, never both in one process); it brings
 # CySokl itself. Point CMAKE_PREFIX_PATH at both prefixes (scripts/deps.py builds them from the
 # last commit of each library).
-find_package(CySkalyr 0.11.1 CONFIG REQUIRED)
+find_package(CySkalyr 0.12.0 CONFIG REQUIRED)
 
 if(CYPHONYR_SANITIZE_ADDRESS)
     # Every library of the process is instrumented alike (MSVC's STL annotations must match).

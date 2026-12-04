@@ -10,7 +10,7 @@ parent: overview
 
 ## Requirements {#requirements}
 
-Use CMake 3.24+, a C++20 compiler and Python 3 for helper scripts. Windows presets use Visual Studio 2022; Linux presets use Ninja. Core requires CySkalyr 0.11.1 or later (which brings CySokl 0.3.1) and CyDSP 0.4.7 or a later 0.4.x. Device adds CyAudioCore 0.2.1 or a later 0.2.x, Devices and Files only. Development uses CySkalyr 0.11.1, CySokl 0.3.1, CyDSP 0.4.7 and CyAudioCore 0.2.1. Windows x64 is validated with MSVC and clang-cl, Linux x64 with GCC 13 and Clang 18; Android arm64 builds with NDK r27.
+Use CMake 3.24+, a C++20 compiler and Python 3 for helper scripts. Windows presets use Visual Studio 2022; Linux presets use Ninja. Core requires CySkalyr 0.12.0 or later (which brings CySokl 0.3.1) and CyDSP 0.4.7 or a later 0.4.x. Device adds CyAudioCore 0.2.1 or a later 0.2.x, Devices and Files only. Development uses CySkalyr 0.12.0, CySokl 0.3.1, CyDSP 0.4.7 and CyAudioCore 0.2.1. Windows x64 is validated with MSVC and clang-cl, Linux x64 with GCC 13 and Clang 18; Android arm64 builds with NDK r27.
 
 ## Build {#build}
 

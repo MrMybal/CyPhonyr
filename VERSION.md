@@ -1,5 +1,19 @@
 # CyPhonyr versions
 
+## 0.2.3 — 2026-12-04
+
+Dependency update. No API, file format or behaviour change.
+
+* Requires CySkalyr 0.12.0+ (`find_package`, the installed `CyPhonyrConfig.cmake`,
+  `scripts/deps.py` and the `CySkalyrLink` suite). CySokl stays at 0.3.1, CyDSP at 0.4.7 and
+  CyAudioCore at 0.2.1. Validated with CySkalyr `a1414a4` (0.12.0), CySokl `a2a6c2d` (0.3.1),
+  CyDSP `9eb42b9` and CyAudioCore `4324ee3`; every `build/deps/` prefix was rebuilt from them.
+* CySkalyr 0.12.0 changes no result of 0.11, and CyPhonyr gives the same bits: the digests of
+  the 19 offline scenes are those of 0.2.1 under MSVC, GCC and Clang. CyPhonyr does not use
+  the new `Vec3A` / `Vec3Wide` types yet.
+* The `CyPhonyr::CyKive` bridge skeleton (OFF by default) builds and passes the suites against
+  CyKive 0.5.0 built on the same CySkalyr and CySokl.
+
 ## 0.2.2 — 2026-12-04
 
 Dependency update. No API, file format or behaviour change.
